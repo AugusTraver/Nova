@@ -43,10 +43,14 @@ pub fn interpretar_confirmacion(texto: &str) -> Option<bool> {
         // Cambios de archivos (v0.7.1).
         "cambialo", "cambiala", "si cambialo", "si cambiala", "dale cambialo", "crealo", "creala", "si crealo",
         "si creala", "dale crealo", "deshacelo", "si deshacelo", "guardalo", "si guardalo", "agregalo", "si agregalo",
+        // Abrir la búsqueda en el navegador (v0.7.4).
+        "abrilo", "abrila", "si abrilo", "si abrila", "dale abrilo", "abrime", "si abrime", "abrir", "si abrir",
+        "buscalo", "si buscalo", "dale buscalo",
     ];
     const NO: &[&str] = &[
         "no", "nop", "cancela", "cancelar", "cancelalo", "mejor no", "no lo borres", "no la borres", "deja",
         "dejalo", "dejala", "no gracias", "nada", "no lo cambies", "no lo toques", "no toques nada", "no lo crees",
+        "no lo abras", "no hace falta", "no importa",
     ];
     if SI.contains(&limpio.as_str()) {
         Some(true)

@@ -15,6 +15,7 @@ use super::prompt::{self, Contexto, DIAS_DE_AGENDA};
 use super::proveedor::ProveedorIa;
 use super::seleccion;
 use crate::compu::archivos::VistaCambio;
+use crate::busqueda::{self, Red};
 use crate::compu::{self, Compu};
 use crate::db::Db;
 use crate::dominio::lenguaje::sin_repetir;
@@ -36,6 +37,8 @@ pub struct Asistente {
     pendiente: Mutex<Option<AccionPendiente>>,
     /// Lo que hace cosas en la compu (v0.7.1).
     pub compu: Compu,
+    /// Lo que busca en internet al momento (v0.7.4).
+    pub red: Red,
 }
 
 /// En los tests, una compu que solo anota lo que le piden.
@@ -43,13 +46,13 @@ pub struct Asistente {
 impl Default for Asistente {
     fn default() -> Self {
         let (compu, _) = Compu::de_prueba(Vec::new(), std::env::temp_dir().join("nova-copias-de-prueba"));
-        Asistente::new(compu)
+        Asistente::new(compu, Red::de_prueba(Ok(Vec::new())))
     }
 }
 
 impl Asistente {
-    pub fn new(compu: Compu) -> Self {
-        Asistente { pendiente: Mutex::default(), compu }
+    pub fn new(compu: Compu, red: Red) -> Self {
+        Asistente { pendiente: Mutex::default(), compu, red }
     }
 
     fn tomar_pendiente(&self) -> Option<AccionPendiente> {
@@ -137,6 +140,7 @@ pub fn resolver_pendiente(db: &Db, estado: &Asistente, aceptar: bool, avisos: &d
         (false, _) => "Dale, no toco nada.".to_string(),
         // Un archivo que no se pudo cambiar no es un error del turno: Nova
         // lo dice ("El archivo cambió desde que te lo mostré…").
+        (true, AccionPendiente::AbrirBusqueda { consulta, .. }) => compu::herramientas::abrir_busqueda(&estado.compu, consulta),
         (true, AccionPendiente::Archivo(cambio)) => {
             compu::herramientas::aplicar(&estado.compu, db, cambio, ahora).unwrap_or_else(|motivo| motivo)
         }
@@ -222,6 +226,20 @@ pub async fn responder_con<P: ProveedorIa>(
         }
         sistema.push_str(prompt::COMPU);
     }
+    // Las de internet (v0.7.4): las del tema o, si no se reconoció el tema,
+    // la de buscar (es justo el caso de "no sé").
+    let de_internet: Vec<&str> = match &elegidas {
+        Some(nombres) => nombres.iter().copied().filter(|n| busqueda::herramientas::es_de_internet(n)).collect(),
+        None => vec![busqueda::herramientas::BUSCAR],
+    };
+    if !de_internet.is_empty() {
+        if let Some(lista) = definiciones.as_array_mut() {
+            lista.extend(busqueda::herramientas::definiciones(&de_internet));
+        }
+        if de_internet.contains(&busqueda::herramientas::BUSCAR) {
+            sistema.push_str(prompt::INTERNET);
+        }
+    }
 
     conversacion.push(Mensaje::Sistema(sistema));
     conversacion.extend(historial.iter().cloned());
@@ -249,6 +267,9 @@ pub async fn responder_con<P: ProveedorIa>(
             avisos.progreso(Progreso::Herramienta { nombre: llamada.nombre.clone() });
             let salida = if compu::herramientas::es_de_la_compu(&llamada.nombre) {
                 compu::herramientas::ejecutar(&estado.compu, db, &llamada.nombre, &llamada.argumentos, ahora).await
+            } else if busqueda::herramientas::es_de_internet(&llamada.nombre) {
+                let red = &estado.red;
+                busqueda::herramientas::ejecutar(red, db, &llamada.nombre, &llamada.argumentos, ahora, ajustes_compu.activa).await
             } else {
                 let argumentos = herramientas::con_horas_del_pedido(&llamada.nombre, &llamada.argumentos, texto);
                 // El candado se suelta al terminar esta línea (antes del próximo await).
@@ -625,7 +646,7 @@ mod tests {
             destino: "Visual Studio Code.lnk".into(),
         }];
         let (compu, manos) = Compu::de_prueba(programas, prueba.ruta("copias"));
-        let estado = Asistente::new(compu);
+        let estado = Asistente::new(compu, Red::real());
         let cliente = crate::asistente::proveedor::AjustesIa::default()
             .cliente_de(crate::asistente::proveedor::TipoProveedor::Groq, crate::llavero::leer("groq-api-key").unwrap())
             .unwrap();

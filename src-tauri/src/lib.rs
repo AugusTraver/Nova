@@ -3,6 +3,7 @@
 mod asistente;
 mod atajos;
 mod bandeja;
+mod busqueda;
 mod clima;
 mod comandos;
 mod compu;
@@ -120,7 +121,7 @@ pub fn run() {
             // Las copias para deshacer cambios de archivos, en la carpeta local
             // de la app (nunca en el repo ni junto a tus archivos).
             let copias = app.path().app_local_data_dir()?.join("deshacer");
-            app.manage(Asistente::new(compu::Compu::real(copias)));
+            app.manage(Asistente::new(compu::Compu::real(copias), busqueda::Red::real()));
             app.manage(fondo::Fondo::default());
             // Google Calendar (v0.7.2): el cliente de la API y el permiso corto.
             app.manage(google::Google::nuevo()?);
