@@ -524,12 +524,15 @@ mod tests {
         let (estado, manos) = con_buscador(Err(crate::busqueda::tavily::SinBusqueda::SinCupo));
         let modelo = Guion::nuevo(vec![
             llama("buscar_en_internet", json!({ "consulta": "horario Coto Cabildo" })),
-            texto("Se terminaron las búsquedas gratis del mes. ¿Te abro la búsqueda en el navegador?"),
+            texto("Se acabaron las búsquedas gratis del mes. ¿Lo busco en el navegador?"),
         ]);
         let turno = responder(&modelo, &db, &estado, "¿a qué hora abre el Coto de Cabildo?", &Registro::default(), &ahora())
             .await
             .unwrap();
-        assert_eq!(turno.confirmacion.as_deref(), Some("¿Te abro la búsqueda en el navegador?"));
+        assert_eq!(
+            turno.confirmacion.as_deref(),
+            Some("Se acabaron las búsquedas gratis del mes. ¿Lo busco en el navegador?")
+        );
         assert!(manos.0.lock().unwrap().is_empty());
 
         // El guion está vacío: el "dale" lo resuelve Rust.

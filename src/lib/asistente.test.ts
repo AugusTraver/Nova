@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { textoDelPaso } from "./asistente";
+import { textoDelPaso, textoDelSi } from "./asistente";
 
 describe("textoDelPaso", () => {
   it("dice qué está haciendo según la herramienta", () => {
@@ -10,5 +10,16 @@ describe("textoDelPaso", () => {
   it("vuelve a pensar entre vueltas o con herramientas desconocidas", () => {
     expect(textoDelPaso({ tipo: "pensando" })).toBe("Pensando…");
     expect(textoDelPaso({ tipo: "herramienta", nombre: "volar" })).toBe("Pensando…");
+  });
+});
+
+describe("textoDelSi", () => {
+  it("dice qué se va a hacer", () => {
+    expect(textoDelSi("¿Borro «Dentista» del jueves 19 de noviembre a las 16:00?", null)).toBe("Sí, borralo");
+    expect(textoDelSi("No encontré nada confiable. ¿Lo busco en el navegador?", null)).toBe("Sí, buscalo");
+    expect(textoDelSi("¿Cambio notas.txt así?", { archivo: "notas.txt", carpeta: "Documentos", accion: "cambiar", lineas: [], mas: 0, nota: null })).toBe(
+      "Sí, cambialo",
+    );
+    expect(textoDelSi("¿Algo nuevo?", null)).toBe("Sí");
   });
 });

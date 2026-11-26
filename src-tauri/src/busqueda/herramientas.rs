@@ -12,7 +12,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use super::Red;
-use super::tavily::{Pedido, SinBusqueda};
+use super::tavily::{Pedido, SinBusqueda, con_mayuscula};
 use crate::asistente::consultas;
 use crate::asistente::herramientas::{AccionPendiente, Salida, funcion};
 use crate::db::Db;
@@ -127,13 +127,14 @@ fn sin_resultados(consulta: &str, por_que: &str, puede_abrir: bool) -> Salida {
             ..Default::default()
         };
     }
-    let pregunta = "¿Te abro la búsqueda en el navegador?".to_string();
+    // El motivo va en la pregunta: es lo que se ve (y se dice) mientras espera.
+    let pregunta = format!("{} ¿Lo busco en el navegador?", con_mayuscula(por_que));
     Salida {
         para_modelo: json!({
             "sin_resultados": por_que,
             "esperando_confirmacion": pregunta,
-            "nota": "Decile en pocas palabras que no lo encontraste (y por qué) y preguntale si le abrís la búsqueda \
-                     en el navegador. No inventes la respuesta y no llames a buscar_en_google.",
+            "nota": "Decí la pregunta de esperando_confirmacion, tal cual. No inventes la respuesta y no llames \
+                     a buscar_en_google.",
         })
         .to_string(),
         pendiente: Some(AccionPendiente::AbrirBusqueda { consulta: consulta.to_string(), pregunta }),
@@ -224,15 +225,16 @@ mod tests {
         let red = Red::de_prueba(Ok(vec![resultado("https://x.com/a", "poco")]));
         let (v, s) = correr(&red, json!({ "consulta": "horario Coto Cabildo", "actualidad": null }), true).await;
         assert_eq!(v["sin_resultados"], "no encontré nada confiable");
-        let Some(AccionPendiente::AbrirBusqueda { consulta, .. }) = s.pendiente else { panic!("{v}") };
+        let Some(AccionPendiente::AbrirBusqueda { consulta, pregunta }) = s.pendiente else { panic!("{v}") };
         assert_eq!(consulta, "horario Coto Cabildo");
+        assert_eq!(pregunta, "No encontré nada confiable. ¿Lo busco en el navegador?");
     }
 
     #[tokio::test]
     async fn sin_cupo_o_sin_internet_lo_explica() {
         let red = Red::de_prueba(Err(SinBusqueda::SinCupo));
         let (v, _) = correr(&red, json!({ "consulta": "dólar blue" }), true).await;
-        assert_eq!(v["sin_resultados"], "se terminaron las búsquedas gratis de este mes");
+        assert_eq!(v["sin_resultados"], "se acabaron las búsquedas gratis del mes");
         // Con la compu apagada no se ofrece abrir nada.
         let red = Red::de_prueba(Err(SinBusqueda::SinInternet("timeout".into())));
         let (v, s) = correr(&red, json!({ "consulta": "dólar blue" }), false).await;

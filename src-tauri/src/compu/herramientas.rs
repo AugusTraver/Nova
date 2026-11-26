@@ -213,7 +213,7 @@ fn abrir_url(compu: &Compu, url: &str) -> Paso<()> {
     compu.manos().abrir(OsStr::new(url), None)
 }
 
-/// El "sí" a "¿Te abro la búsqueda en el navegador?" (v0.7.4).
+/// El "sí" a "¿Lo busco en el navegador?" (v0.7.4).
 pub fn abrir_busqueda(compu: &Compu, consulta: &str) -> String {
     match reglas::busqueda_google(consulta).and_then(|url| abrir_url(compu, &url)) {
         Ok(()) => "Listo, te la abrí.".into(),
