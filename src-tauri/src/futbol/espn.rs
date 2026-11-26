@@ -759,6 +759,23 @@ mod tests {
         assert!(!falta_la_temporada_anterior(&jugados));
     }
 
+    /// La formación del último partido de Boca (v0.7.4). Usa internet (ESPN,
+    /// gratis): `cargo test -- --ignored formacion_de_verdad --nocapture`.
+    #[tokio::test]
+    #[ignore]
+    async fn formacion_de_verdad() {
+        let espn = ClienteEspn::nuevo().unwrap();
+        let partidos = espn.calendario("5").await.unwrap();
+        let ultimo = partidos.iter().rev().find(|p| p.estado == EstadoPartido::Terminado).unwrap();
+        println!("{} {} - {}", ultimo.fecha, ultimo.local.nombre, ultimo.visitante.nombre);
+        let formaciones = espn.formaciones(&ultimo.id).await.unwrap();
+        for f in &formaciones {
+            println!("  {} ({:?}): {:?}", f.equipo, f.esquema, f.lineas);
+        }
+        let boca = formaciones.iter().find(|f| f.equipo_id == "5").expect("sin la formación de Boca");
+        assert_eq!(boca.lineas.iter().map(Vec::len).sum::<usize>(), 11);
+    }
+
     /// Usa internet (ESPN, gratis): `cargo test -- --ignored espn_de_verdad --nocapture`.
     #[tokio::test]
     #[ignore]

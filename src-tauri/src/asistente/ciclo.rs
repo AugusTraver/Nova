@@ -746,4 +746,33 @@ mod tests {
         println!("{total:>6} tokens en total ({} por pedido)", total / pedidos.len() as u64);
         println!("La compu de prueba hizo: {:?}", manos.0.lock().unwrap());
     }
+
+    /// Pedidos que buscan en internet (v0.7.4), con Groq y Tavily de verdad:
+    /// gasta unos 15.000 tokens de Groq y 2 de los 1.000 créditos de Tavily.
+    /// El de Boca es para comparar con uno que no busca.
+    /// `cargo test tokens_con_busqueda -- --ignored --nocapture`.
+    #[tokio::test]
+    #[ignore]
+    async fn tokens_con_busqueda() {
+        let db = base_con_analisis();
+        let (compu, manos) = Compu::de_prueba(Vec::new(), std::env::temp_dir().join("nova-copias-de-prueba"));
+        let estado = Asistente::new(compu, Red::real());
+        let cliente = crate::asistente::proveedor::AjustesIa::default()
+            .cliente_de(crate::asistente::proveedor::TipoProveedor::Groq, crate::llavero::leer("groq-api-key").unwrap())
+            .unwrap();
+        let avisos = Registro::default();
+        let pedidos = ["¿cuándo juega Boca?", "fijate quién ganó el último partido de River", "¿a qué hora abre el Coto de Cabildo?"];
+        for (i, pedido) in pedidos.iter().enumerate() {
+            if i > 0 {
+                // Que cada pedido arranque con el minuto de Groq casi libre.
+                tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+            }
+            let antes = cliente.tokens_usados();
+            let turno = responder_con(&cliente, &db, &estado, pedido, true, &avisos, &Ahora::del_sistema()).await;
+            let gasto = cliente.tokens_usados() - antes;
+            println!("{gasto:>6} tokens  «{pedido}» → {:?}", turno.map(|t| (t.respuesta, t.confirmacion)));
+        }
+        println!("Herramientas: {:?}", avisos.progreso.lock().unwrap());
+        assert!(manos.0.lock().unwrap().is_empty(), "no abrió el navegador");
+    }
 }
