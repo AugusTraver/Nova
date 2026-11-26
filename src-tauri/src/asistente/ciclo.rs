@@ -482,6 +482,79 @@ mod tests {
         assert!(resolver_pendiente(&db, &estado, true, &avisos, &ahora()).is_err());
     }
 
+    // ---------- v0.7.4: buscar en internet ----------
+
+    fn con_buscador(resultado: Result<Vec<crate::dominio::busqueda::ResultadoWeb>, crate::busqueda::tavily::SinBusqueda>) -> (Asistente, crate::compu::prueba::ManosDePrueba) {
+        let (compu, manos) = Compu::de_prueba(Vec::new(), std::env::temp_dir().join("nova-copias-de-prueba"));
+        (Asistente::new(compu, Red::de_prueba(resultado)), manos)
+    }
+
+    #[tokio::test]
+    async fn busca_y_contesta_diciendo_de_donde_lo_saco() {
+        let db = base_con_analisis();
+        let (estado, _) = con_buscador(Ok(vec![crate::dominio::busqueda::ResultadoWeb {
+            titulo: "River le ganó a Racing".into(),
+            direccion: "https://www.ole.com.ar/river-plate/nota.html".into(),
+            fragmento: "River le ganó 2 a 1 a Racing en el Monumental, con goles de Colidio y Borja.".into(),
+            puntaje: Some(0.9),
+            fecha: None,
+        }]));
+        let modelo = Guion::nuevo(vec![
+            llama("buscar_en_internet", json!({ "consulta": "resultado River anoche", "actualidad": true })),
+            texto("Según Olé, River le ganó 2 a 1 a Racing."),
+        ]);
+        let turno = responder(&modelo, &db, &estado, "fijate quién ganó anoche River", &Registro::default(), &ahora())
+            .await
+            .unwrap();
+        assert_eq!(turno.respuesta, "Según Olé, River le ganó 2 a 1 a Racing.");
+
+        let herramientas = modelo.herramientas.lock().unwrap();
+        assert!(herramientas[0].contains(&"buscar_en_internet".to_string()), "{:?}", herramientas[0]);
+        assert!(!herramientas[0].contains(&"buscar_en_google".to_string()), "no abre el navegador");
+        let recibido = modelo.recibido.lock().unwrap();
+        let Mensaje::Sistema(sistema) = &recibido[0][0] else { panic!() };
+        assert!(sistema.contains("Internet:"), "van las reglas de cuándo buscar");
+        let Some(Mensaje::Herramienta { contenido, .. }) = recibido[1].last() else { panic!() };
+        assert!(contenido.contains("Olé") && !contenido.contains("https://"), "{contenido}");
+    }
+
+    #[tokio::test]
+    async fn si_no_lo_encuentra_el_si_abre_la_busqueda_sin_volver_a_la_ia() {
+        let db = base_con_analisis();
+        let (estado, manos) = con_buscador(Err(crate::busqueda::tavily::SinBusqueda::SinCupo));
+        let modelo = Guion::nuevo(vec![
+            llama("buscar_en_internet", json!({ "consulta": "horario Coto Cabildo" })),
+            texto("Se terminaron las búsquedas gratis del mes. ¿Te abro la búsqueda en el navegador?"),
+        ]);
+        let turno = responder(&modelo, &db, &estado, "¿a qué hora abre el Coto de Cabildo?", &Registro::default(), &ahora())
+            .await
+            .unwrap();
+        assert_eq!(turno.confirmacion.as_deref(), Some("¿Te abro la búsqueda en el navegador?"));
+        assert!(manos.0.lock().unwrap().is_empty());
+
+        // El guion está vacío: el "dale" lo resuelve Rust.
+        let turno = responder(&modelo, &db, &estado, "dale", &Registro::default(), &ahora()).await.unwrap();
+        assert_eq!(turno.respuesta, "Listo, te la abrí.");
+        assert_eq!(*manos.0.lock().unwrap(), ["abrir https://www.google.com/search?q=horario+Coto+Cabildo"]);
+    }
+
+    #[tokio::test]
+    async fn sin_tema_reconocido_tambien_puede_buscar() {
+        let db = base_con_analisis();
+        let estado = Asistente::default();
+        let modelo = Guion::nuevo(vec![texto("No sé."), texto("¡Hola!")]);
+        responder(&modelo, &db, &estado, "¿de qué color es el caballo blanco de San Martín?", &Registro::default(), &ahora())
+            .await
+            .unwrap();
+        responder(&modelo, &db, &estado, "hola", &Registro::default(), &ahora()).await.unwrap();
+        let herramientas = modelo.herramientas.lock().unwrap();
+        assert!(herramientas[0].contains(&"buscar_en_internet".to_string()));
+        assert!(herramientas[1].is_empty(), "un saludo sigue sin herramientas");
+        let recibido = modelo.recibido.lock().unwrap();
+        let Mensaje::Sistema(sistema) = &recibido[1][0] else { panic!() };
+        assert!(!sistema.contains("Internet:"), "sin la herramienta no van sus reglas");
+    }
+
     #[tokio::test]
     async fn otro_mensaje_descarta_la_confirmacion() {
         let db = base_con_analisis();
