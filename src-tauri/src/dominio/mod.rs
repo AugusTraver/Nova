@@ -1,6 +1,7 @@
 //! Lógica de negocio pura: no toca la base ni el sistema, se testea sola.
 
 pub mod avisos;
+pub mod busqueda;
 pub mod compu;
 pub mod disposicion;
 pub mod fechas_relativas;
