@@ -33,6 +33,7 @@ import type {
   Disposicion,
   VistaAjustesCompu,
   VistaGoogle,
+  VistaBusqueda,
   VistaClima,
   VistaFutbol,
   VistaVoz,
@@ -78,6 +79,12 @@ export interface Api {
   guardarAjustesCompu(ajustes: AjustesCompu): Promise<VistaAjustesCompu>;
   /** Vacía = borrarla. Devuelve si quedó una guardada. */
   guardarKeyYoutube(key: string): Promise<boolean>;
+  /** Buscar en internet (v0.7.4): la key de Tavily va al llavero. */
+  obtenerBusqueda(): Promise<VistaBusqueda>;
+  /** Vacía = borrarla. */
+  guardarKeyBusqueda(key: string): Promise<VistaBusqueda>;
+  /** Cuánto se usó en el mes, en palabras. No gasta búsquedas. */
+  probarBusqueda(): Promise<string>;
   /** Google Calendar (v0.7.2). El ID, el secreto y el permiso van al llavero. */
   obtenerGoogle(): Promise<VistaGoogle>;
   /** Los dos vacíos = borrarlos. */
@@ -187,6 +194,9 @@ const apiTauri: Api = {
   obtenerAjustesCompu: () => invoke("obtener_ajustes_compu"),
   guardarAjustesCompu: (ajustes) => invoke("guardar_ajustes_compu", { ajustes }),
   guardarKeyYoutube: (key) => invoke("guardar_key_youtube", { key }),
+  obtenerBusqueda: () => invoke("obtener_busqueda"),
+  guardarKeyBusqueda: (key) => invoke("guardar_key_busqueda", { key }),
+  probarBusqueda: () => invoke("probar_busqueda"),
   obtenerGoogle: () => invoke("obtener_google"),
   guardarClienteGoogle: (id, secreto) => invoke("guardar_cliente_google", { id, secreto }),
   conectarGoogle: () => invoke("conectar_google"),

@@ -196,6 +196,11 @@ export interface VistaGoogle {
   primeraVez: ResumenGoogle | null;
 }
 
+/** Buscar en internet (v0.7.4). La key de Tavily nunca sale de Rust. */
+export interface VistaBusqueda {
+  tieneKey: boolean;
+}
+
 /** Avisos mientras el asistente trabaja. */
 export type Progreso = { tipo: "pensando" } | { tipo: "herramienta"; nombre: string };
 

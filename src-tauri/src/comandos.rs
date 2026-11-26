@@ -13,6 +13,7 @@ use crate::asistente::herramientas::Fuente;
 use crate::asistente::mensajes::{Mensaje, RespuestaModelo};
 use crate::asistente::cadena::CadenaIa;
 use crate::asistente::proveedor::{AjustesIa, ProveedorIa, TipoProveedor};
+use crate::busqueda::tavily;
 use crate::compu::{self, AjustesCompu};
 use crate::clima::{AjustesClima, CiudadEncontrada, ClienteClima, VistaClima};
 use crate::db::Db;
@@ -523,6 +524,50 @@ pub fn guardar_disposicion(db: State<'_, Db>, disposicion: Disposicion) -> Resul
 pub async fn probar_conexion(db: State<'_, Db>) -> Resultado<()> {
     let cliente = cliente_ia(&db)?;
     cliente.probar().await
+}
+
+// ---------- Buscar en internet (v0.7.4) ----------
+
+/// Lo que ve Ajustes: si hay una key de Tavily guardada (nunca la key).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VistaBusqueda {
+    pub tiene_key: bool,
+}
+
+#[tauri::command]
+pub fn obtener_busqueda() -> Resultado<VistaBusqueda> {
+    Ok(VistaBusqueda { tiene_key: llavero::leer(tavily::CUENTA_LLAVERO)?.is_some() })
+}
+
+/// La key de Tavily, al llavero. Vacía = borrarla. No se mira cómo empieza
+/// (lo aprendido con Gemini en v0.7.3): solo que parezca una key.
+#[tauri::command]
+pub fn guardar_key_busqueda(key: String) -> Resultado<VistaBusqueda> {
+    let key = key.trim();
+    if key.is_empty() {
+        llavero::borrar(tavily::CUENTA_LLAVERO)?;
+    } else if key.len() > 120 || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return invalido("Esa key no parece de Tavily.");
+    } else {
+        llavero::guardar(tavily::CUENTA_LLAVERO, key)?;
+    }
+    obtener_busqueda()
+}
+
+/// "Probar conexión": pregunta cuánto se usó en el mes (no gasta búsquedas).
+#[tauri::command]
+pub async fn probar_busqueda() -> Resultado<String> {
+    let key = llavero::leer(tavily::CUENTA_LLAVERO)?;
+    match tavily::uso(key.as_deref()).await {
+        Ok(uso) => Ok(tavily::texto_del_uso(&uso)),
+        Err(motivo) => {
+            if let tavily::SinBusqueda::SinInternet(detalle) = &motivo {
+                eprintln!("Búsqueda: {detalle}");
+            }
+            invalido(&tavily::con_mayuscula(motivo.explicacion()))
+        }
+    }
 }
 
 // ---------- Datos de internet ----------

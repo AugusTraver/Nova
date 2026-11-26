@@ -36,10 +36,10 @@ pub enum SinBusqueda {
 impl SinBusqueda {
     pub fn explicacion(&self) -> &'static str {
         match self {
-            SinBusqueda::SinKey => "no tengo la key de Tavily para buscar (se carga en Ajustes)",
-            SinBusqueda::SinCupo => "se terminaron las búsquedas gratis de este mes",
-            SinBusqueda::KeyMala => "Tavily no aceptó la key",
-            SinBusqueda::MuyRapido => "el buscador me pidió que espere un poco",
+            SinBusqueda::SinKey => "me falta la key del buscador (va en Ajustes)",
+            SinBusqueda::SinCupo => "se acabaron las búsquedas gratis del mes",
+            SinBusqueda::KeyMala => "el buscador no aceptó la key",
+            SinBusqueda::MuyRapido => "el buscador pidió que espere un poco",
             SinBusqueda::SinInternet(_) => "no pude conectarme al buscador",
         }
     }
@@ -142,6 +142,41 @@ fn leer_uso(estado: u16, texto: &str) -> Result<Uso, SinBusqueda> {
     Ok(Uso { usado, limite })
 }
 
+/// "Anda. Este mes usaste 12 de 1.000 créditos (una búsqueda gasta 1)."
+pub fn texto_del_uso(uso: &Uso) -> String {
+    let miles = |n: u64| {
+        let texto = n.to_string();
+        let mut con_puntos = String::new();
+        for (i, c) in texto.chars().enumerate() {
+            if i > 0 && (texto.len() - i) % 3 == 0 {
+                con_puntos.push('.');
+            }
+            con_puntos.push(c);
+        }
+        con_puntos
+    };
+    match uso.limite {
+        Some(limite) if uso.usado >= limite => {
+            format!("La key anda, pero ya usaste los {} créditos del mes.", miles(limite))
+        }
+        Some(limite) => format!(
+            "Anda. Este mes usaste {} de {} créditos (una búsqueda gasta 1).",
+            miles(uso.usado),
+            miles(limite)
+        ),
+        None => format!("Anda. Este mes usaste {} créditos.", miles(uso.usado)),
+    }
+}
+
+/// Para mostrar una explicación sola, como oración.
+pub fn con_mayuscula(texto: &str) -> String {
+    let mut letras = texto.chars();
+    match letras.next() {
+        Some(primera) => format!("{}{}.", primera.to_uppercase(), letras.as_str()),
+        None => String::new(),
+    }
+}
+
 fn cliente() -> Result<reqwest::Client, SinBusqueda> {
     reqwest::Client::builder()
         .timeout(Duration::from_secs(10))
@@ -227,6 +262,17 @@ mod tests {
         let texto = r#"{"key":{"usage":150,"limit":null},"account":{"current_plan":"Researcher","plan_usage":150,"plan_limit":1000}}"#;
         assert_eq!(leer_uso(200, texto), Ok(Uso { usado: 150, limite: Some(1000) }));
         assert_eq!(leer_uso(200, r#"{"key":{"usage":3,"limit":500}}"#), Ok(Uso { usado: 3, limite: Some(500) }));
+    }
+
+    #[test]
+    fn dice_cuanto_queda() {
+        assert_eq!(
+            texto_del_uso(&Uso { usado: 12, limite: Some(1000) }),
+            "Anda. Este mes usaste 12 de 1.000 créditos (una búsqueda gasta 1)."
+        );
+        assert_eq!(texto_del_uso(&Uso { usado: 1000, limite: Some(1000) }), "La key anda, pero ya usaste los 1.000 créditos del mes.");
+        assert_eq!(texto_del_uso(&Uso { usado: 0, limite: None }), "Anda. Este mes usaste 0 créditos.");
+        assert_eq!(con_mayuscula(SinBusqueda::KeyMala.explicacion()), "El buscador no aceptó la key.");
     }
 
     #[tokio::test]
