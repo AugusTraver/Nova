@@ -157,6 +157,46 @@ mod tests {
         assert_eq!(elegir(groq_pausado, Some(groq_pausado), 100, ahora), Eleccion::Principal);
     }
 
+    /// v0.7.4: la vuelta que trae los resultados de internet es la más
+    /// pesada del pedido. Se estima antes de mandarla: si a Groq no le entra
+    /// en lo que le queda del minuto, va a Gemini (y no se pasa del límite).
+    #[test]
+    fn la_vuelta_con_resultados_de_internet_va_al_respaldo_si_no_entra() {
+        use crate::asistente::mensajes::Llamada;
+        use crate::dominio::busqueda::{ResultadoWeb, elegir as elegir_resultados, para_el_modelo};
+
+        let ahora = Instant::now();
+        let herramientas = serde_json::json!(crate::busqueda::herramientas::definiciones(&["buscar_en_internet"]));
+        // Las reglas y el contexto de una base real: unos 2.000 tokens.
+        let primera = vec![Mensaje::Sistema("x".repeat(8000)), Mensaje::Usuario("fijate quién ganó anoche River".into())];
+        let paginas = (0..6).map(|i| ResultadoWeb {
+            titulo: "River le ganó a Racing".into(),
+            direccion: format!("https://sitio{i}.com.ar/nota"),
+            fragmento: "River le ganó 2 a 1 a Racing en el Monumental. ".repeat(60),
+            puntaje: Some(0.9),
+            fecha: None,
+        });
+        let resultados = para_el_modelo("River anoche", &elegir_resultados(paginas.collect(), false)).to_string();
+        let mut segunda = primera.clone();
+        segunda.push(Mensaje::Asistente {
+            texto: String::new(),
+            llamadas: vec![Llamada { id: "1".into(), nombre: "buscar_en_internet".into(), argumentos: "{}".into(), extra: None }],
+        });
+        segunda.push(Mensaje::Herramienta { llamada_id: "1".into(), nombre: "buscar_en_internet".into(), contenido: resultados });
+
+        let e1 = estimar_tokens(&armar_pedido("", &primera, Some(&herramientas)));
+        let e2 = estimar_tokens(&armar_pedido("", &segunda, Some(&herramientas)));
+        // Por más largas que sean las páginas, la búsqueda suma poco.
+        assert!(e2 > e1 && e2 - e1 < 600, "{e1} → {e2}");
+
+        // Groq tenía para la primera vuelta pero ya no para la segunda.
+        let en = |s| ahora + Duration::from_secs(s);
+        let antes = Cupo { quedan: Some((e1 + 500, en(30))), ..Default::default() };
+        let despues = Cupo { quedan: Some((e2 - 200, en(28))), ..Default::default() };
+        assert_eq!(elegir(antes, Some(Cupo::default()), e1, ahora), Eleccion::Principal);
+        assert_eq!(elegir(despues, Some(Cupo::default()), e2, ahora), Eleccion::Respaldo);
+    }
+
     #[test]
     fn pasa_al_respaldo_solo_por_cupo() {
         let ahora = Instant::now();
