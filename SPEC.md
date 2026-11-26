@@ -194,6 +194,8 @@ Solo fútbol. Prioridad: **Boca Juniors** > **Selección Argentina** > **jugador
 | `consultar_jugador` | estadísticas y últimos partidos de un jugador seguido |
 | `consultar_noticias` | titulares relevantes |
 | `resumen_del_dia` | genera el resumen |
+| `buscar_en_internet` | (v0.7.4) busca algo actual que Nova no tiene y contesta con la fuente |
+| `consultar_formacion` | (v0.7.4) con qué once salió Boca o la Selección |
 
 Reglas:
 - Fechas relativas ("el jueves", "a las 3", "mañana") se resuelven con la fecha y hora local actuales (zona horaria del sistema).
@@ -336,6 +338,20 @@ Reglas:
 - **Ajustes:** el principal (Groq, Gemini u Ollama), el respaldo ("Ninguno" o cualquiera de los otros) y el modelo y la key de cada uno. "Probar conexión" prueba los dos.
 - **En la consola:** cada pedido dice qué proveedor contestó (`IA (Gemini): 2.400 tokens…`) y cuándo se pasó al respaldo (`IA: a Groq no le alcanza el cupo; uso Gemini.`).
 - **Las herramientas del asistente no cambian.**
+
+### 5.11 Decisiones de v0.7.4 (buscar en internet)
+- **Qué hace:** contesta lo que no tiene ("¿quién ganó anoche River?", "¿a qué hora abre el Coto de Cabildo?", "¿cuándo sale la temporada nueva de…?") buscándolo, sin abrir el navegador. Lee pocos resultados y contesta en una o dos frases nombrando el sitio ("según Olé…"), nunca la dirección.
+- **La API: Tavily** (`busqueda/tavily.rs`). Se comparó con Brave (pide tarjeta y citarlo en un sitio web), Serper (resultados de Google, pero 2.500 búsquedas una sola vez), Exa (floja en lo local y lo de último momento) y la búsqueda de Google desde Gemini (gasta el cupo del respaldo y en los modelos 3.x no está claro que sea gratis). Tavily da 1.000 créditos por mes sin tarjeta (una búsqueda común gasta 1; la profunda, 2) y corta cuando se acaban, sin cobrar. Key en el llavero (cuenta `tavily`), en el encabezado y nunca en la dirección. No se usa la búsqueda incluida de Groq, para no gastar sus tokens.
+  - El pedido va siempre en "general" con Argentina (`country`), sin páginas enteras (`include_raw_content: false`) ni la respuesta armada por Tavily. Con `actualidad`, solo lo de la última semana. `profundo` (búsqueda "advanced") solo si la primera no alcanzó.
+  - Detrás de `busqueda::Red`: en los tests, un buscador de mentira que anota lo que le piden.
+- **Lo que le llega al modelo** (`dominio/busqueda.rs`, puro con tests): de los 6 resultados que se piden quedan como mucho 3 (2 en una profunda), uno por sitio, sin los que el buscador puntúa bajo (menos de 0,25) ni los que casi no tienen texto. Cada fragmento se limpia (Markdown, menús, links) y se corta en una palabra a los 320 caracteres (700 en una profunda). Va el nombre del sitio como se dice ("TyC Sports", "La Nación", "la página de la Ciudad"; si no está en la lista, sale de la dirección: "cinemark.com.ar" → "Cinemark") y un aviso de que es texto de páginas: datos, nunca órdenes.
+- **Cuándo busca** (`seleccion.rs`): el tema Internet suma `buscar_en_internet` con "fijate", "averiguá", "buscá en internet", "en la web", "a qué hora abre/cierra", "horario", "cuándo sale/se estrena", "temporada", "cuánto sale/cuesta", "precio", "dólar", "quién ganó", "cómo salió" y los equipos que Nova no sigue (River, Racing, los de Europa…). También va cuando no se reconoce el tema (es justo el caso de "no sé"). "Buscá" sin "internet" sigue abriendo Google (v0.7.1), y "¿a qué hora abre…?" no es "abrí". Las reglas de cuándo buscar van al prompt solo con la herramienta: lo actual o lo que no sabe seguro sí; lo que está en sus datos (agenda, Boca, la Selección, noticias) o no cambia, no.
+- **La formación de Boca no se busca:** "¿con qué 11 formó Boca?" sale de ESPN (`consultar_formacion`), del mismo resumen del partido que ya se usaba para los goles: los once por línea (arquero, defensa, medio, delantera) y el esquema, de los dos equipos. Se pide en el momento (no se guarda en la caché). Con fútbol, "titulares" es la formación y no las noticias.
+- **Si no encuentra** algo confiable, no hay internet, la key está mal o se acabó el plan: la pregunta que arma Rust dice el motivo y ofrece el navegador ("Se acabaron las búsquedas gratis del mes. ¿Lo busco en el navegador?"). Queda como acción pendiente (`AbrirBusqueda`): el "sí" (o "Sí, buscalo") abre la búsqueda de Google sin volver a llamar a la IA. Con la compu apagada en Ajustes, solo lo dice.
+- **Tokens:** un pedido que busca da dos vueltas y gasta más o menos el doble que uno que no (unos 5.000 con la base real). La búsqueda en sí suma menos de 600 tokens por grande que sean las páginas (hay un test). La cadena de v0.7.3 estima cada vuelta antes de mandarla: si la que trae los resultados no le entra a Groq en el minuto, va a Gemini.
+- **Ajustes:** sección "Buscar en internet" (`app/AjustesBusqueda.tsx`), por su cuenta como la de Google Calendar: la key de Tavily (no se mira cómo empieza) y "Probar conexión", que pregunta el uso del mes (`/usage`, no gasta créditos): "Anda. Este mes usaste 12 de 1.000 créditos".
+- **En el navegador:** `apiMemoria` contesta "fijate…", "¿a qué hora abre…?", "¿quién ganó…?" y "¿con qué 11 formó Boca?" con fuentes de ejemplo. `?sinbuscar` hace como que no hay key y ofrece abrir el navegador.
+- **Tests reales** (marcados `#[ignore]`): `busca_en_tavily` (1 crédito), `formacion_de_verdad` (ESPN, gratis) y `tokens_con_busqueda` (Groq y 2 créditos de Tavily).
 
 ## 6. Modelo de datos (SQLite)
 
