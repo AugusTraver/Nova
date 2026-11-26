@@ -16,7 +16,7 @@ use serde_json::Value;
 
 use super::proveedor::ProveedorFutbol;
 use super::{
-    EquipoBreve, EstadoJugador, EstadoPartido, EventoPartido, FilaTabla, GrupoTabla, JugadorEncontrado, Partido,
+    EquipoBreve, EstadoJugador, EstadoPartido, EventoPartido, FilaTabla, Formacion, GrupoTabla, JugadorEncontrado, Partido,
     PartidoJugador, Tabla, TipoEventoPartido,
 };
 use crate::error::{Error, Resultado};
@@ -311,6 +311,50 @@ fn evento_clave(evento: &Value) -> Option<EventoPartido> {
     })
 }
 
+/// En qué línea juega cada puesto de ESPN ("G", "CD-L", "RB", "CM", "LF"…):
+/// 0 arquero, 1 defensa, 2 medio, 3 delantera.
+fn linea_del_puesto(puesto: &str) -> usize {
+    let p = puesto.to_ascii_uppercase();
+    let base = p.split('-').next().unwrap_or("");
+    match base {
+        "G" | "GK" => 0,
+        _ if base.starts_with("CD") || base.ends_with('B') || base == "D" || base == "SW" => 1,
+        _ if base.contains('M') => 2,
+        _ if base.contains('F') || base == "ST" || base == "W" => 3,
+        // Uno que no se reconoce va con los medios: mejor que perderlo.
+        _ => 2,
+    }
+}
+
+/// `/summary?event=` → `rosters`: los once de cada equipo (v0.7.4). Los
+/// suplentes y los que entraron no van: la pregunta es con quiénes salió.
+pub fn leer_formaciones(json: &Value) -> Vec<Formacion> {
+    let Some(equipos) = json.get("rosters").and_then(Value::as_array) else { return Vec::new() };
+    equipos
+        .iter()
+        .filter_map(|e| {
+            let equipo = e.get("team")?;
+            let equipo_id = texto(equipo, "id")?;
+            let mut lineas: Vec<Vec<String>> = vec![Vec::new(); 4];
+            for jugador in e.get("roster")?.as_array()? {
+                if jugador.get("starter").and_then(Value::as_bool) != Some(true) {
+                    continue;
+                }
+                let Some(nombre) = jugador.get("athlete").and_then(|a| texto(a, "displayName")) else { continue };
+                let puesto = jugador.get("position").and_then(|p| texto(p, "abbreviation")).unwrap_or_default();
+                lineas[linea_del_puesto(&puesto)].push(nombre);
+            }
+            lineas.retain(|l| !l.is_empty());
+            (!lineas.is_empty()).then(|| Formacion {
+                equipo_id,
+                equipo: texto(equipo, "displayName").unwrap_or_default(),
+                esquema: texto(e, "formation").filter(|f| !f.is_empty()),
+                lineas,
+            })
+        })
+        .collect()
+}
+
 /// "Group A" → "Zona A".
 fn nombre_grupo(nombre: &str) -> String {
     nombre.replace("Group", "Zona")
@@ -474,6 +518,12 @@ impl ClienteEspn {
         }
         respuesta.json::<Value>().await.map_err(|_| Error::Sistema("ESPN respondió algo que no entiendo.".into()))
     }
+
+    /// Los once de los dos equipos (v0.7.4). Vacío si ESPN todavía no los
+    /// publicó (pasa hasta una hora antes del partido).
+    pub async fn formaciones(&self, partido_id: &str) -> Resultado<Vec<Formacion>> {
+        Ok(leer_formaciones(&self.pedir(&url_partido(partido_id)).await?))
+    }
 }
 
 fn no_entiendo() -> Error {
@@ -532,6 +582,28 @@ mod tests {
         assert!(url_partido("401926286").ends_with("/all/summary?event=401926286"));
         assert_eq!(url_tabla("arg.1"), "https://site.api.espn.com/apis/v2/sports/soccer/arg.1/standings");
         assert!(url_busqueda(" Tomás Aranda&x ").ends_with("?query=Tomás%20Arandax&limit=8&type=player"));
+    }
+
+    #[test]
+    fn lee_los_titulares_por_linea() {
+        let f = leer_formaciones(&ejemplo(include_str!("ejemplos/formaciones_partido.json")));
+        assert_eq!(f.len(), 2);
+        let boca = f.iter().find(|f| f.equipo_id == "5").unwrap();
+        assert_eq!(boca.equipo, "Boca Juniors");
+        assert_eq!(boca.esquema.as_deref(), Some("4-3-3"));
+        assert_eq!(boca.lineas.iter().map(Vec::len).collect::<Vec<_>>(), [1, 4, 3, 3]);
+        assert_eq!(boca.lineas[0], ["Álvaro Montero"]);
+        assert_eq!(boca.lineas[2], ["Leandro Paredes", "Milton Delgado", "Santiago Ascacibar"]);
+        // Los suplentes no van.
+        assert!(!boca.lineas.iter().flatten().any(|n| n == "Enner Valencia"));
+        assert!(leer_formaciones(&json!({})).is_empty(), "antes del partido no hay");
+    }
+
+    #[test]
+    fn ubica_cada_puesto_en_su_linea() {
+        for (puesto, linea) in [("G", 0), ("CD-L", 1), ("RB", 1), ("LWB", 1), ("CM", 2), ("DM", 2), ("AM-R", 2), ("F", 3), ("LF", 3), ("CF-L", 3)] {
+            assert_eq!(linea_del_puesto(puesto), linea, "{puesto}");
+        }
     }
 
     #[test]

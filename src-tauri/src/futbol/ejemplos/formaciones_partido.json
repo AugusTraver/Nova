@@ -1,0 +1,332 @@
+{
+ "rosters": [
+  {
+   "homeAway": "home",
+   "formation": "4-3-3",
+   "team": {
+    "id": "235",
+    "displayName": "Banfield"
+   },
+   "roster": [
+    {
+     "starter": true,
+     "jersey": "50",
+     "formationPlace": "1",
+     "position": {
+      "abbreviation": "G"
+     },
+     "athlete": {
+      "displayName": "Diego Rodríguez"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "6",
+     "formationPlace": "6",
+     "position": {
+      "abbreviation": "CD-L"
+     },
+     "athlete": {
+      "displayName": "Nicolás Meriano"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "2",
+     "formationPlace": "5",
+     "position": {
+      "abbreviation": "CD-R"
+     },
+     "athlete": {
+      "displayName": "Santiago Daniele"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "27",
+     "formationPlace": "3",
+     "position": {
+      "abbreviation": "LB"
+     },
+     "athlete": {
+      "displayName": "Luis Abraham"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "4",
+     "formationPlace": "2",
+     "position": {
+      "abbreviation": "RB"
+     },
+     "athlete": {
+      "displayName": "Juan Alfaro"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "5",
+     "formationPlace": "4",
+     "position": {
+      "abbreviation": "CM"
+     },
+     "athlete": {
+      "displayName": "Santiago Esquivel"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "20",
+     "formationPlace": "8",
+     "position": {
+      "abbreviation": "LM"
+     },
+     "athlete": {
+      "displayName": "Tomás Adoryan"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "10",
+     "formationPlace": "7",
+     "position": {
+      "abbreviation": "RM"
+     },
+     "athlete": {
+      "displayName": "Lautaro Gómez"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "9",
+     "formationPlace": "9",
+     "position": {
+      "abbreviation": "F"
+     },
+     "athlete": {
+      "displayName": "Adrián Balboa"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "22",
+     "formationPlace": "11",
+     "position": {
+      "abbreviation": "LF"
+     },
+     "athlete": {
+      "displayName": "Alexander Machado"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "18",
+     "formationPlace": "10",
+     "position": {
+      "abbreviation": "RF"
+     },
+     "athlete": {
+      "displayName": "Federico Medina"
+     }
+    },
+    {
+     "starter": false,
+     "jersey": "40",
+     "formationPlace": "0",
+     "position": {
+      "abbreviation": "SUB"
+     },
+     "athlete": {
+      "displayName": "David Salazar"
+     }
+    },
+    {
+     "starter": false,
+     "jersey": "25",
+     "formationPlace": "0",
+     "position": {
+      "abbreviation": "SUB"
+     },
+     "athlete": {
+      "displayName": "Gino Santilli"
+     }
+    },
+    {
+     "starter": false,
+     "jersey": "35",
+     "formationPlace": "0",
+     "position": {
+      "abbreviation": "SUB"
+     },
+     "athlete": {
+      "displayName": "Ignacio Pais"
+     }
+    }
+   ]
+  },
+  {
+   "homeAway": "away",
+   "formation": "4-3-3",
+   "team": {
+    "id": "5",
+    "displayName": "Boca Juniors"
+   },
+   "roster": [
+    {
+     "starter": true,
+     "jersey": "1",
+     "formationPlace": "1",
+     "position": {
+      "abbreviation": "G"
+     },
+     "athlete": {
+      "displayName": "Álvaro Montero"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "42",
+     "formationPlace": "6",
+     "position": {
+      "abbreviation": "CD-L"
+     },
+     "athlete": {
+      "displayName": "Facundo Herrera"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "2",
+     "formationPlace": "5",
+     "position": {
+      "abbreviation": "CD-R"
+     },
+     "athlete": {
+      "displayName": "Lautaro Di Lollo"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "27",
+     "formationPlace": "3",
+     "position": {
+      "abbreviation": "LB"
+     },
+     "athlete": {
+      "displayName": "Malcom Braida"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "17",
+     "formationPlace": "2",
+     "position": {
+      "abbreviation": "RB"
+     },
+     "athlete": {
+      "displayName": "Leandro Lozano"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "5",
+     "formationPlace": "4",
+     "position": {
+      "abbreviation": "CM"
+     },
+     "athlete": {
+      "displayName": "Leandro Paredes"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "18",
+     "formationPlace": "8",
+     "position": {
+      "abbreviation": "LM"
+     },
+     "athlete": {
+      "displayName": "Milton Delgado"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "25",
+     "formationPlace": "7",
+     "position": {
+      "abbreviation": "RM"
+     },
+     "athlete": {
+      "displayName": "Santiago Ascacibar"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "16",
+     "formationPlace": "9",
+     "position": {
+      "abbreviation": "F"
+     },
+     "athlete": {
+      "displayName": "Miguel Merentiel"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "20",
+     "formationPlace": "11",
+     "position": {
+      "abbreviation": "LF"
+     },
+     "athlete": {
+      "displayName": "Alan Velasco"
+     }
+    },
+    {
+     "starter": true,
+     "jersey": "22",
+     "formationPlace": "10",
+     "position": {
+      "abbreviation": "RF"
+     },
+     "athlete": {
+      "displayName": "Sebastián Villa"
+     }
+    },
+    {
+     "starter": false,
+     "jersey": "24",
+     "formationPlace": "0",
+     "position": {
+      "abbreviation": "SUB"
+     },
+     "athlete": {
+      "displayName": "Dylan Gorosito"
+     }
+    },
+    {
+     "starter": false,
+     "jersey": "8",
+     "formationPlace": "0",
+     "position": {
+      "abbreviation": "SUB"
+     },
+     "athlete": {
+      "displayName": "Tomás Belmonte"
+     }
+    },
+    {
+     "starter": false,
+     "jersey": "13",
+     "formationPlace": "0",
+     "position": {
+      "abbreviation": "SUB"
+     },
+     "athlete": {
+      "displayName": "Enner Valencia"
+     }
+    }
+   ]
+  }
+ ]
+}

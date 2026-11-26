@@ -61,6 +61,19 @@ pub struct EventoPartido {
     pub jugador: Option<String>,
 }
 
+/// Con qué once salió un equipo (v0.7.4): "¿con qué 11 formó Boca ayer?".
+/// No se guarda en la caché: se pide al momento, solo cuando se pregunta.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Formacion {
+    pub equipo_id: String,
+    pub equipo: String,
+    /// "4-3-3", si ESPN lo dice.
+    pub esquema: Option<String>,
+    /// Los titulares por línea: arquero, defensores, mediocampistas y
+    /// delanteros (así se dice en voz alta).
+    pub lineas: Vec<Vec<String>>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Partido {

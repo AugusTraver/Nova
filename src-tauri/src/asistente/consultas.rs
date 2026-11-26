@@ -44,12 +44,36 @@ pub struct ArgsPartidos {
     equipo: Option<String>,
 }
 
-pub fn consultar_partidos(conexion: &Connection, a: ArgsPartidos, ahora: &Ahora) -> Paso<Value> {
-    let clave = match a.equipo.as_deref().map(normalizar).as_deref() {
-        None | Some("") | Some("boca") | Some("boca juniors") => "boca",
-        Some("seleccion") | Some("argentina") | Some("seleccion argentina") => "seleccion",
-        Some(otro) => return Err(format!("Solo sigo a Boca y a la Selección, no a «{otro}».")),
+fn clave_de_equipo(equipo: Option<&str>) -> Paso<&'static str> {
+    match equipo.map(normalizar).as_deref() {
+        None | Some("") | Some("boca") | Some("boca juniors") => Ok("boca"),
+        Some("seleccion") | Some("argentina") | Some("seleccion argentina") => Ok("seleccion"),
+        Some(otro) => Err(format!("Solo sigo a Boca y a la Selección, no a «{otro}». Buscalo en internet.")),
+    }
+}
+
+/// El partido del que se pide la formación (v0.7.4): el que se está jugando
+/// o, si no, el último. Devuelve su id, el id del equipo y cómo salió.
+pub struct PartidoDeLaFormacion {
+    pub partido_id: String,
+    pub equipo_id: String,
+    pub descripcion: String,
+}
+
+pub fn partido_de_la_formacion(conexion: &Connection, equipo_pedido: Option<&str>, ahora: &Ahora) -> Paso<PartidoDeLaFormacion> {
+    let clave = clave_de_equipo(equipo_pedido)?;
+    let (_, v) = futbol(conexion, ahora)?;
+    let e = equipo(&v, clave)?;
+    let (partido, descripcion) = match (&e.en_vivo, &e.ultimo) {
+        (Some(p), _) => (p, logica::describir_en_vivo(p, &e.id)),
+        (None, Some(p)) => (p, logica::describir_ultimo(p, &e.id, ahora.momento)),
+        (None, None) => return Err(format!("No tengo el último partido de {}.", e.nombre)),
     };
+    Ok(PartidoDeLaFormacion { partido_id: partido.id.clone(), equipo_id: e.id.clone(), descripcion })
+}
+
+pub fn consultar_partidos(conexion: &Connection, a: ArgsPartidos, ahora: &Ahora) -> Paso<Value> {
+    let clave = clave_de_equipo(a.equipo.as_deref())?;
     let (c, v) = futbol(conexion, ahora)?;
     let e = equipo(&v, clave)?;
     Ok(json!({
