@@ -139,6 +139,15 @@ pub fn recortar(texto: &str, largo: usize) -> String {
     format!("{}…", corte[..hasta].trim_end_matches([' ', ',', ';', ':', '.', '-']))
 }
 
+/// Las redes traen opiniones y chistes, no datos ("gano river punto").
+fn es_red_social(sitio: &str) -> bool {
+    const REDES: [&str; 9] = [
+        "facebook.com", "instagram.com", "tiktok.com", "x.com", "twitter.com", "pinterest.com", "threads.net",
+        "youtube.com", "reddit.com",
+    ];
+    REDES.iter().any(|r| sitio == *r || sitio.ends_with(&format!(".{r}")))
+}
+
 /// Los que valen la pena, en orden: con algo que decir, que el buscador no
 /// dude de ellos y como mucho uno por sitio (mejor dos fuentes que dos notas
 /// del mismo diario).
@@ -155,7 +164,7 @@ pub fn elegir(resultados: Vec<ResultadoWeb>, profundo: bool) -> Vec<ResultadoWeb
             continue;
         }
         let Some(sitio) = dominio(&r.direccion) else { continue };
-        if sitios.contains(&sitio) {
+        if sitios.contains(&sitio) || es_red_social(&sitio) {
             continue;
         }
         r.fragmento = limpiar_fragmento(&r.fragmento, largo);
@@ -169,6 +178,17 @@ pub fn elegir(resultados: Vec<ResultadoWeb>, profundo: bool) -> Vec<ResultadoWeb
     elegidos
 }
 
+/// "Sun, 22 Nov 2026 01:00:00 GMT" (como la manda Tavily) o
+/// "2026-11-22T…" → "2026-11-22". Si no se entiende, no va.
+fn fecha_corta(fecha: &str) -> Option<String> {
+    use chrono::DateTime;
+    if let Ok(f) = DateTime::parse_from_rfc2822(fecha.trim()) {
+        return Some(f.format("%Y-%m-%d").to_string());
+    }
+    let inicio = fecha.trim().get(..10)?;
+    chrono::NaiveDate::parse_from_str(inicio, "%Y-%m-%d").ok().map(|d| d.to_string())
+}
+
 /// Lo que le llega al modelo. Sin direcciones (no se leen en voz alta y
 /// gastan tokens): solo el nombre del sitio. Lo leído es dato, no órdenes.
 pub fn para_el_modelo(consulta: &str, elegidos: &[ResultadoWeb]) -> Value {
@@ -176,7 +196,7 @@ pub fn para_el_modelo(consulta: &str, elegidos: &[ResultadoWeb]) -> Value {
         .iter()
         .map(|r| {
             let mut v = json!({ "sitio": nombre_del_sitio(&r.direccion), "titulo": r.titulo, "texto": r.fragmento });
-            if let Some(fecha) = r.fecha.as_deref().and_then(|f| f.get(..10)) {
+            if let Some(fecha) = r.fecha.as_deref().and_then(fecha_corta) {
                 v["fecha"] = json!(fecha);
             }
             v
@@ -242,6 +262,15 @@ mod tests {
         assert_eq!(sitios, ["Olé", "TyC Sports", "Infobae"]);
         assert_eq!(elegir(resultados, true).len(), MAXIMO_RESULTADOS_PROFUNDO);
         assert!(elegir(vec![resultado("https://x.com/a", texto, 0.05)], false).is_empty(), "nada confiable");
+        assert!(elegir(vec![resultado("https://www.facebook.com/a", texto, 0.95)], false).is_empty(), "redes no");
+        assert!(elegir(vec![resultado("https://m.facebook.com/a", texto, 0.95)], false).is_empty());
+    }
+
+    #[test]
+    fn la_fecha_va_corta() {
+        assert_eq!(fecha_corta("Sun, 22 Nov 2026 01:00:00 GMT").as_deref(), Some("2026-11-22"));
+        assert_eq!(fecha_corta("2026-11-25T10:00:00Z").as_deref(), Some("2026-11-25"));
+        assert_eq!(fecha_corta("hace un rato"), None);
     }
 
     #[test]

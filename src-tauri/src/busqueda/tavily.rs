@@ -19,6 +19,9 @@ const SITIO: &str = "https://api.tavily.com";
 /// Se piden unos cuantos más de los que se usan: `elegir` descarta los
 /// flojos y los repetidos.
 const PEDIDOS: u32 = 6;
+/// Redes sociales: se descartan en el pedido (y otra vez en `elegir`).
+pub const SIN_REDES: [&str; 8] =
+    ["facebook.com", "instagram.com", "tiktok.com", "x.com", "twitter.com", "pinterest.com", "threads.net", "youtube.com"];
 
 /// Por qué no hubo resultados. En todos los casos Nova lo dice y ofrece
 /// abrir la búsqueda en el navegador.
@@ -62,14 +65,20 @@ fn cuerpo(pedido: &Pedido) -> Value {
         "query": pedido.consulta,
         "search_depth": if pedido.profundo { "advanced" } else { "basic" },
         "max_results": PEDIDOS,
-        "topic": "general",
-        "country": "argentina",
         "include_answer": false,
         "include_raw_content": false,
         "include_images": false,
+        // Las redes traen opiniones y chistes, no datos.
+        "exclude_domains": SIN_REDES,
     });
     if pedido.actualidad {
+        // Lo de estos días sale mejor de los diarios (con fecha). Tavily no
+        // deja elegir el país en este modo: va en la consulta.
+        cuerpo["topic"] = json!("news");
         cuerpo["time_range"] = json!("week");
+    } else {
+        cuerpo["topic"] = json!("general");
+        cuerpo["country"] = json!("argentina");
     }
     cuerpo
 }
@@ -223,13 +232,16 @@ mod tests {
         let mut p = Pedido { consulta: "quién ganó River anoche".into(), actualidad: true, profundo: false };
         let c = cuerpo(&p);
         assert_eq!(c["search_depth"], "basic");
-        assert_eq!(c["country"], "argentina");
+        assert_eq!(c["topic"], "news");
+        assert!(c.get("country").is_none(), "Tavily no lo acepta con noticias");
         assert_eq!(c["time_range"], "week");
+        assert!(c["exclude_domains"].as_array().unwrap().contains(&json!("facebook.com")));
         assert_eq!(c["include_raw_content"], false, "páginas enteras no");
         p.actualidad = false;
         p.profundo = true;
         let c = cuerpo(&p);
         assert_eq!(c["search_depth"], "advanced");
+        assert_eq!((c["topic"].as_str(), c["country"].as_str()), (Some("general"), Some("argentina")));
         assert!(c.get("time_range").is_none());
     }
 
@@ -289,8 +301,11 @@ mod tests {
     #[ignore]
     async fn busca_en_tavily() {
         let key = crate::llavero::leer(CUENTA_LLAVERO).unwrap();
-        let p = Pedido { consulta: "¿quién ganó el último partido de River?".into(), actualidad: true, profundo: false };
+        let p = Pedido { consulta: "River resultado último partido".into(), actualidad: true, profundo: false };
         let resultados = buscar(&p, key.as_deref()).await.unwrap();
+        for r in &resultados {
+            println!("{:?} {} {:?} «{}»", r.puntaje, r.direccion, r.fecha, r.fragmento.chars().take(120).collect::<String>());
+        }
         let elegidos = crate::dominio::busqueda::elegir(resultados, false);
         println!("{}", crate::dominio::busqueda::para_el_modelo(&p.consulta, &elegidos));
         assert!(!elegidos.is_empty());
