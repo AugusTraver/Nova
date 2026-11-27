@@ -37,7 +37,7 @@ pub fn definiciones(nombres: &[&str]) -> Vec<Value> {
              estrenos. No abre el navegador. No la uses para lo que ya está en tus datos.",
             json!({
                 "consulta": { "type": "string", "description": "Lo que buscarías en Google, ej. 'horario Coto Cabildo'." },
-                "actualidad": { "type": "boolean", "description": "true si es de estos días (resultados, noticias)." },
+                "actualidad": { "type": "boolean", "description": "true solo para resultados o noticias de estos días; no para horarios ni precios." },
                 "profundo": { "type": "boolean", "description": "true solo si una búsqueda anterior no alcanzó." }
             }),
             &["consulta"],
@@ -99,8 +99,14 @@ async fn buscar(red: &Red, a: ArgsBuscar, puede_abrir: bool) -> Paso<Salida> {
         return Err("La búsqueda es muy larga: usá solo las palabras clave.".into());
     }
     let pedido = Pedido { consulta: consulta.clone(), actualidad: a.actualidad, profundo: a.profundo };
-    let elegidos: Result<Vec<ResultadoWeb>, SinBusqueda> =
+    let mut elegidos: Result<Vec<ResultadoWeb>, SinBusqueda> =
         red.buscar(&pedido).await.map(|r| busqueda::elegir(r, a.profundo));
+    // En modo noticias no salen horarios ni precios: si no quedó nada, se
+    // prueba una vez en general (gasta 1 crédito más, solo en este caso).
+    if a.actualidad && elegidos.as_ref().is_ok_and(Vec::is_empty) {
+        let general = Pedido { actualidad: false, ..pedido };
+        elegidos = red.buscar(&general).await.map(|r| busqueda::elegir(r, a.profundo));
+    }
     match elegidos {
         Ok(elegidos) if !elegidos.is_empty() => {
             Ok(Salida { para_modelo: busqueda::para_el_modelo(&consulta, &elegidos).to_string(), ..Default::default() })
@@ -223,7 +229,9 @@ mod tests {
     #[tokio::test]
     async fn sin_nada_confiable_ofrece_abrir_el_navegador() {
         let red = Red::de_prueba(Ok(vec![resultado("https://x.com/a", "poco")]));
-        let (v, s) = correr(&red, json!({ "consulta": "horario Coto Cabildo", "actualidad": null }), true).await;
+        let (v, s) = correr(&red, json!({ "consulta": "horario Coto Cabildo", "actualidad": true }), true).await;
+        // Primero en noticias y, como no salió nada, una vez en general.
+        assert_eq!(red.pedidos().iter().map(|p| p.actualidad).collect::<Vec<_>>(), [true, false]);
         assert_eq!(v["sin_resultados"], "no encontré nada confiable");
         let Some(AccionPendiente::AbrirBusqueda { consulta, pregunta }) = s.pendiente else { panic!("{v}") };
         assert_eq!(consulta, "horario Coto Cabildo");

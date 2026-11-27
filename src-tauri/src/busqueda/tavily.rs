@@ -297,11 +297,16 @@ mod tests {
 
     /// Con la key de verdad (gasta 1 de los 1.000 créditos del mes):
     /// `cargo test busca_en_tavily -- --ignored --nocapture`.
+    /// Con `NOVA_BUSQUEDA=...` busca otra cosa.
     #[tokio::test]
     #[ignore]
     async fn busca_en_tavily() {
         let key = crate::llavero::leer(CUENTA_LLAVERO).unwrap();
-        let p = Pedido { consulta: "River resultado último partido".into(), actualidad: true, profundo: false };
+        // Con `NOVA_BUSQUEDA="horario Coto Cabildo"` busca eso (sin actualidad).
+        let p = match std::env::var("NOVA_BUSQUEDA") {
+            Ok(consulta) => Pedido { consulta, actualidad: false, profundo: false },
+            Err(_) => Pedido { consulta: "River resultado último partido".into(), actualidad: true, profundo: false },
+        };
         let resultados = buscar(&p, key.as_deref()).await.unwrap();
         for r in &resultados {
             println!("{:?} {} {:?} «{}»", r.puntaje, r.direccion, r.fecha, r.fragmento.chars().take(120).collect::<String>());
