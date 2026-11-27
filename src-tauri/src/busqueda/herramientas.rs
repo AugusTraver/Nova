@@ -90,6 +90,17 @@ struct ArgsBuscar {
     profundo: bool,
 }
 
+/// Una búsqueda y lo que queda de ella. Deja en la consola cuántos vinieron
+/// y cuántos sirvieron, para entender por qué a veces no encuentra nada.
+async fn intentar(red: &Red, pedido: &Pedido) -> Result<Vec<ResultadoWeb>, SinBusqueda> {
+    let modo = if pedido.actualidad { "noticias" } else { "general" };
+    let resultados = red.buscar(pedido).await?;
+    let vinieron = resultados.len();
+    let elegidos = busqueda::elegir(resultados, pedido.profundo);
+    eprintln!("Búsqueda ({modo}): «{}» → {vinieron} resultados, sirven {}.", pedido.consulta, elegidos.len());
+    Ok(elegidos)
+}
+
 async fn buscar(red: &Red, a: ArgsBuscar, puede_abrir: bool) -> Paso<Salida> {
     let consulta = a.consulta.split_whitespace().collect::<Vec<_>>().join(" ");
     if consulta.is_empty() {
@@ -98,14 +109,16 @@ async fn buscar(red: &Red, a: ArgsBuscar, puede_abrir: bool) -> Paso<Salida> {
     if consulta.chars().count() > LARGO_CONSULTA {
         return Err("La búsqueda es muy larga: usá solo las palabras clave.".into());
     }
-    let pedido = Pedido { consulta: consulta.clone(), actualidad: a.actualidad, profundo: a.profundo };
-    let mut elegidos: Result<Vec<ResultadoWeb>, SinBusqueda> =
-        red.buscar(&pedido).await.map(|r| busqueda::elegir(r, a.profundo));
+    // Un horario o una dirección no es noticia, aunque el modelo pida
+    // "actualidad": en modo noticias sale cualquier cosa.
+    let actualidad = a.actualidad && !busqueda::es_dato_fijo(&consulta);
+    let pedido = Pedido { consulta: consulta.clone(), actualidad, profundo: a.profundo };
+    let mut elegidos = intentar(red, &pedido).await;
     // En modo noticias no salen horarios ni precios: si no quedó nada, se
     // prueba una vez en general (gasta 1 crédito más, solo en este caso).
-    if a.actualidad && elegidos.as_ref().is_ok_and(Vec::is_empty) {
+    if actualidad && elegidos.as_ref().is_ok_and(Vec::is_empty) {
         let general = Pedido { actualidad: false, ..pedido };
-        elegidos = red.buscar(&general).await.map(|r| busqueda::elegir(r, a.profundo));
+        elegidos = intentar(red, &general).await;
     }
     match elegidos {
         Ok(elegidos) if !elegidos.is_empty() => {
@@ -229,13 +242,21 @@ mod tests {
     #[tokio::test]
     async fn sin_nada_confiable_ofrece_abrir_el_navegador() {
         let red = Red::de_prueba(Ok(vec![resultado("https://x.com/a", "poco")]));
-        let (v, s) = correr(&red, json!({ "consulta": "horario Coto Cabildo", "actualidad": true }), true).await;
+        let (v, s) = correr(&red, json!({ "consulta": "quién ganó Racing", "actualidad": true }), true).await;
         // Primero en noticias y, como no salió nada, una vez en general.
         assert_eq!(red.pedidos().iter().map(|p| p.actualidad).collect::<Vec<_>>(), [true, false]);
         assert_eq!(v["sin_resultados"], "no encontré nada confiable");
         let Some(AccionPendiente::AbrirBusqueda { consulta, pregunta }) = s.pendiente else { panic!("{v}") };
-        assert_eq!(consulta, "horario Coto Cabildo");
+        assert_eq!(consulta, "quién ganó Racing");
         assert_eq!(pregunta, "No encontré nada confiable. ¿Lo busco en el navegador?");
+    }
+
+    #[tokio::test]
+    async fn un_horario_va_en_general_aunque_pida_actualidad() {
+        let red = Red::de_prueba(Ok(vec![resultado("https://www.tiendeo.com.ar/coto", "Lunes a sábado de 8 a 21.")]));
+        let (v, _) = correr(&red, json!({ "consulta": "horario Coto Cabildo", "actualidad": true }), true).await;
+        assert_eq!(red.pedidos().iter().map(|p| p.actualidad).collect::<Vec<_>>(), [false]);
+        assert_eq!(v["resultados_de_internet"][0]["sitio"], "Tiendeo");
     }
 
     #[tokio::test]
@@ -284,5 +305,16 @@ mod tests {
         // Van en cada vuelta: unos 150 tokens la de buscar.
         let largo = serde_json::to_string(&definiciones(&[BUSCAR])).unwrap().len();
         assert!(largo < 800, "{largo}");
+    }
+
+    /// Lo mismo que hace Nova, con Tavily de verdad: noticias y, si no
+    /// queda nada, general. Gasta 1 o 2 créditos. Con `NOVA_BUSQUEDA`.
+    #[tokio::test]
+    #[ignore]
+    async fn busca_como_nova() {
+        let consulta = std::env::var("NOVA_BUSQUEDA").unwrap_or_else(|_| "horario apertura Coto Cabildo".into());
+        let (v, _) = correr(&Red::real(), json!({ "consulta": consulta, "actualidad": true }), true).await;
+        println!("{v}");
+        assert!(v["resultados_de_internet"].is_array());
     }
 }

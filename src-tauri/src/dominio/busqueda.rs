@@ -178,6 +178,21 @@ pub fn elegir(resultados: Vec<ResultadoWeb>, profundo: bool) -> Vec<ResultadoWeb
     elegidos
 }
 
+/// Palabras de datos que no son noticia: horarios, direcciones, precios,
+/// teléfonos. Se comparan normalizadas y por el comienzo de cada palabra.
+const DATOS_FIJOS: [&str; 14] = [
+    "horario", "abre", "abren", "cierra", "cierran", "apertura", "atencion", "direccion", "donde", "queda",
+    "ubicacion", "precio", "telefono", "cuesta",
+];
+
+/// ¿La búsqueda es de un dato fijo (un horario, una dirección, un precio)?
+/// Esos no salen en modo noticias: van en general aunque el modelo pida
+/// "actualidad".
+pub fn es_dato_fijo(consulta: &str) -> bool {
+    let texto = crate::dominio::lenguaje::normalizar(consulta);
+    texto.split(|c: char| !c.is_alphanumeric()).any(|p| DATOS_FIJOS.iter().any(|d| p.starts_with(d)))
+}
+
 /// "Sun, 22 Nov 2026 01:00:00 GMT" (como la manda Tavily) o
 /// "2026-11-22T…" → "2026-11-22". Si no se entiende, no va.
 fn fecha_corta(fecha: &str) -> Option<String> {
@@ -221,6 +236,17 @@ mod tests {
             puntaje: Some(puntaje),
             fecha: None,
         }
+    }
+
+    #[test]
+    fn reconoce_los_datos_que_no_son_noticia() {
+        assert!(es_dato_fijo("horario apertura Coto Cabildo"));
+        assert!(es_dato_fijo("¿A qué hora abre ORT?"));
+        assert!(es_dato_fijo("dirección Hospital Italiano"));
+        assert!(es_dato_fijo("Dónde queda el Hospital Italiano"));
+        assert!(es_dato_fijo("precio del dólar blue"));
+        assert!(!es_dato_fijo("River resultado último partido"));
+        assert!(!es_dato_fijo("estreno próxima temporada The Bear"));
     }
 
     #[test]
