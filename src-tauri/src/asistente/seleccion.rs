@@ -10,9 +10,16 @@
 //! Desde v0.7.1 hay palabras **débiles**: "martes", "cambiá", "borrá" o "hoy"
 //! suman la agenda solo si el pedido no es de la compu. Así "en notas.txt
 //! cambiá martes por jueves" no manda también las herramientas de la agenda.
+//!
+//! Desde v0.7.4, el tema Internet suma `buscar_en_internet` cuando el pedido
+//! es de algo actual que Nova no tiene ("fijate quién ganó River", "¿a qué
+//! hora abre…?") y el tema Formación, `consultar_formacion` ("¿con qué 11
+//! formó Boca?"). "Buscá" solo abre el navegador si no es una búsqueda en
+//! internet ("buscame en Google…" sí, "buscame en internet…" no).
 
 use std::path::Path;
 
+use crate::busqueda::herramientas::{BUSCAR, FORMACION};
 use crate::compu::herramientas::{ABRIR, ARCHIVOS, MUSICA};
 use crate::dominio::compu::se_puede_abrir_con_programa;
 use crate::dominio::lenguaje::normalizar;
@@ -31,6 +38,10 @@ enum Tema {
     Musica,
     /// v0.7.1: "avisame en 10 minutos que…".
     Temporizador,
+    /// v0.7.4: buscar en internet lo que Nova no tiene.
+    Internet,
+    /// v0.7.4: con qué once salió Boca o la Selección.
+    Formacion,
 }
 
 impl Tema {
@@ -39,7 +50,7 @@ impl Tema {
     #[cfg(test)]
     const DE_SIEMPRE: [Tema; 6] =
         [Tema::Agenda, Tema::Responsabilidades, Tema::Materias, Tema::Futbol, Tema::Noticias, Tema::Resumen];
-    const TODOS: [Tema; 10] = [
+    const TODOS: [Tema; 12] = [
         Tema::Agenda,
         Tema::Responsabilidades,
         Tema::Materias,
@@ -50,6 +61,8 @@ impl Tema {
         Tema::Archivos,
         Tema::Musica,
         Tema::Temporizador,
+        Tema::Internet,
+        Tema::Formacion,
     ];
 
     fn es_de_la_compu(self) -> bool {
@@ -68,6 +81,8 @@ impl Tema {
             Tema::Archivos => &ARCHIVOS,
             Tema::Musica => &MUSICA,
             Tema::Temporizador => &["poner_temporizador"],
+            Tema::Internet => &[BUSCAR],
+            Tema::Formacion => &[FORMACION],
         }
     }
 
@@ -92,8 +107,10 @@ impl Tema {
             Tema::Resumen => &["que tengo", "mi dia", "resumen*", "resumi*", "como viene"],
             Tema::Compu => &[
                 // "abr*" agarraría "abril".
-                "abri", "abrime", "abrir", "abrilo", "abrila", "abre", "abrimelo", "poneme", "pone", "pon", "reproduc*", "google*", "busca*", "youtube", "video*", "pagina*",
-                "web", "sitio*", "navegador", "pestana*", "programa*", "app", "aplicacion*", "link", "www", "http*",
+                "abri", "abrime", "abrir", "abrilo", "abrila", "abre", "abrimelo", "poneme", "pone", "pon", "reproduc*", "google*", "youtube", "video*", "pagina*",
+                // "buscá" y "web" van aparte (ver `temas`): pueden ser una
+                // búsqueda en internet.
+                "sitio*", "navegador", "pestana*", "programa*", "app", "aplicacion*", "link", "www", "http*",
                 "spotify", "chrome", "calculadora", "vscode", "visual", "code",
             ],
             Tema::Archivos => &[
@@ -103,6 +120,23 @@ impl Tema {
                 "pausa*", "musica", "tema", "cancion*", "volumen", "silenci*", "mute", "play", "despausa*",
             ],
             Tema::Temporizador => &["avisame", "avisar*", "temporizador*", "timer", "alarma*", "minuto*", "despertame"],
+            Tema::Internet => &[
+                "fijate", "fijarte", "fijame", "averigua*", "googlea*", "internet", "investiga*", "en la web",
+                "a que hora abre", "a que hora cierra", "a que hora abren", "a que hora cierran", "horario*",
+                "cuando sale", "cuando salen", "cuando estrena*", "cuando se estrena", "cuando vuelve", "estreno*",
+                "temporada*", "cuanto sale", "cuanto cuesta", "cuanto esta", "cuanto vale", "precio*", "dolar",
+                "cotiza*", "quien es", "quien fue", "quien gano", "como salio", "como salieron", "como quedo",
+                "como termino", "que se sabe",
+                // Equipos que Nova no sigue: los suyos salen de ESPN.
+                "river", "racing", "independiente", "san lorenzo", "estudiantes", "velez", "huracan", "talleres",
+                "belgrano", "rosario central", "newells", "lanus", "banfield", "argentinos juniors", "gimnasia",
+                "tigre", "platense", "instituto", "godoy cruz", "defensa y justicia", "barcelona", "real madrid",
+                "manchester", "liverpool", "chelsea", "arsenal", "juventus", "milan", "psg", "bayern", "flamengo",
+                "palmeiras", "penarol", "brasil", "uruguay",
+            ],
+            Tema::Formacion => &[
+                "formo", "formaron", "formacion*", "alineacion*", "alineo", "alinearon", "esquema", "suplente*",
+            ],
         }
     }
 
@@ -159,6 +193,25 @@ fn temas(texto: &str) -> Vec<Tema> {
         .into_iter()
         .filter(|t| Tema::coincide(t.palabras(), &palabras, &frase) || (*t == Tema::Archivos && menciona_archivo(texto)))
         .collect();
+    let mut fuertes = fuertes;
+    // "Buscá…": abre el navegador (v0.7.1), salvo que sea una búsqueda en
+    // internet, que Nova lee y contesta (v0.7.4).
+    let pide_buscar = palabras.iter().any(|p| p.starts_with("busca")) || frase.contains(" web ");
+    if pide_buscar && !fuertes.contains(&Tema::Internet) && !fuertes.contains(&Tema::Compu) {
+        fuertes.push(Tema::Compu);
+    }
+    // "¿A qué hora abre el Coto?" no es "abrí": no se abre nada.
+    if frase.contains(" hora abre ") || frase.contains(" hora abren ") {
+        fuertes.retain(|t| *t != Tema::Compu);
+    }
+    // "¿Con qué 11 salió Boca?", "los titulares de Boca": con fútbol, es la
+    // formación y no los titulares de las noticias.
+    if fuertes.contains(&Tema::Futbol) && Tema::coincide(&["once", "11", "titular*"], &palabras, &frase) {
+        fuertes.push(Tema::Formacion);
+        if !Tema::coincide(&["noticia*", "diario*"], &palabras, &frase) {
+            fuertes.retain(|t| *t != Tema::Noticias);
+        }
+    }
     let de_la_compu = fuertes.iter().any(|t| t.es_de_la_compu());
     let debiles = Tema::TODOS.into_iter().filter(|t| Tema::coincide(t.palabras_debiles(), &palabras, &frase));
     // Una débil de la compu ("subí", "siguiente") solo cuenta si ya hay otra
@@ -331,5 +384,64 @@ mod tests {
         assert_eq!(elegidas("pasá al siguiente tema"), MUSICA);
         // "Siguiente" o "subí" solos no son música.
         assert!(!elegidas("la semana siguiente tengo parcial").contains(&"controlar_musica"));
+    }
+
+    // ---------- v0.7.4 ----------
+
+    fn busca(h: &[&str]) -> bool {
+        h.contains(&BUSCAR)
+    }
+
+    #[test]
+    fn lo_actual_que_no_tiene_lo_busca_en_internet() {
+        for pedido in [
+            "Buscame en internet cuándo sale la nueva temporada de The Bear",
+            "fijate quién ganó anoche River",
+            "¿A qué hora abre el Coto de Cabildo?",
+            "averiguá cuánto está el dólar blue",
+            "¿cuándo se estrena la película de Mario?",
+            "¿Cómo salió Racing?",
+        ] {
+            let h = elegidas(pedido);
+            assert!(busca(&h), "{pedido}: {h:?}");
+            assert!(!h.iter().any(|n| crate::compu::herramientas::es_de_la_compu(n)), "{pedido}: no abre el navegador");
+        }
+        // River: también lo de fútbol (por si es un partido contra Boca).
+        assert!(elegidas("¿cuándo juega River?").contains(&"consultar_partidos"));
+    }
+
+    #[test]
+    fn buscar_en_google_sigue_abriendo_el_navegador() {
+        assert_eq!(elegidas("Buscame en Google recetas de pizza"), ABRIR);
+        assert_eq!(elegidas("buscame recetas de pizza"), ABRIR);
+        assert!(!busca(&elegidas("poneme un video de Riquelme")));
+    }
+
+    #[test]
+    fn lo_que_ya_tiene_no_lo_busca() {
+        assert!(!busca(&elegidas("¿cuándo juega Boca?")));
+        assert!(!busca(&elegidas("¿qué tengo mañana?")));
+        assert!(!busca(&elegidas("¿qué noticias hay?")));
+        assert!(!busca(&elegidas("recordame comprar leche")));
+        assert_eq!(para_el_pedido("hola Nova", None), Some(vec![]));
+    }
+
+    #[test]
+    fn la_formacion_de_boca_sale_de_espn() {
+        for pedido in [
+            "¿Con qué 11 titular formó Boca ayer?",
+            "¿cuál fue la formación de Boca?",
+            "decime los titulares de Boca del último partido",
+            "¿con qué once salió la Selección?",
+        ] {
+            let h = elegidas(pedido);
+            assert!(h.contains(&FORMACION), "{pedido}: {h:?}");
+            assert!(!h.contains(&"consultar_noticias"), "{pedido}: no son los titulares del diario");
+            assert!(!busca(&h), "{pedido}: no hace falta buscar");
+        }
+        // Los titulares del diario siguen siendo noticias.
+        assert_eq!(elegidas("leeme los titulares"), ["consultar_noticias"]);
+        // "A las 11" no es una formación.
+        assert!(!elegidas("tengo clase a las 11").contains(&FORMACION));
     }
 }

@@ -145,6 +145,8 @@ Acá Nova solo **abre** cosas: no lee la página ni contesta con lo que dice. Es
 - "Fijate quién ganó anoche River", "¿a qué hora abre tal lugar?": busca con una API de búsqueda aparte, con plan gratis (no la búsqueda incluida de Groq, para no gastar sus tokens), lee unos pocos resultados y contesta en una o dos frases, diciendo de dónde lo sacó.
 - Nova decide sola cuándo buscar: si la respuesta está en sus datos (agenda, fútbol, noticias) o es algo que no cambia, no busca; si es algo actual o que no sabe, busca.
 - Si no encuentra algo confiable o se acaba el plan gratis, lo dice y ofrece abrir la búsqueda en el navegador (lo de v0.7.1).
+- Se eligió Tavily (1.000 búsquedas por mes, sin tarjeta), con la key en el llavero y "Probar conexión" en Ajustes.
+- Entró también (pedido al empezar la versión): "¿con qué 11 formó Boca?" sale de ESPN, sin buscar.
 
 **Terminado cuando:** le pregunto por voz algo actual que no sabe y me contesta buscando, diciendo de dónde lo sacó, sin pasarse del límite por minuto de Groq.
 

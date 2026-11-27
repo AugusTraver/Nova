@@ -1,4 +1,4 @@
-import type { Progreso } from "./tipos";
+import type { AccionArchivo, Progreso, VistaCambio } from "./tipos";
 
 /** Qué dice debajo de la esfera mientras el asistente usa cada herramienta. */
 const PASOS: Record<string, string> = {
@@ -24,11 +24,30 @@ const PASOS: Record<string, string> = {
   deshacer_cambio: "Buscando el último cambio…",
   controlar_musica: "Tocando la música…",
   poner_temporizador: "Poniendo el temporizador…",
+  // Internet (v0.7.4)
+  buscar_en_internet: "Buscando en internet…",
+  consultar_formacion: "Mirando la formación…",
 };
 
 export function textoDelPaso(progreso: Progreso): string {
   if (progreso.tipo === "herramienta") return PASOS[progreso.nombre] ?? "Pensando…";
   return "Pensando…";
+}
+
+/** El botón del "sí" de un cambio de archivo. */
+const SI_ARCHIVO: Record<AccionArchivo, string> = {
+  cambiar: "Sí, cambialo",
+  crear: "Sí, crealo",
+  borrar: "Sí, a la Papelera",
+  deshacer: "Sí, deshacelo",
+};
+
+/** El botón del "sí" según lo que espera: un archivo, abrir una búsqueda (v0.7.4) o un borrado de la agenda. */
+export function textoDelSi(pregunta: string, cambio: VistaCambio | null): string {
+  if (cambio) return SI_ARCHIVO[cambio.accion];
+  if (pregunta.endsWith("en el navegador?")) return "Sí, buscalo";
+  if (pregunta.startsWith("¿Borro")) return "Sí, borralo";
+  return "Sí";
 }
 
 /** Cuánto queda la esfera en "error" antes de volver al reposo. */

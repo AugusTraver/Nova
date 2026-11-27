@@ -43,6 +43,8 @@ pub enum AccionPendiente {
     /// Cambiar, crear, borrar o deshacer un archivo (v0.7.1). Va en una
     /// `Box` (en el montón) porque es mucho más grande que la otra variante.
     Archivo(Box<crate::compu::archivos::Cambio>),
+    /// No se encontró en internet: abrir la búsqueda en el navegador (v0.7.4).
+    AbrirBusqueda { consulta: String, pregunta: String },
 }
 
 impl AccionPendiente {
@@ -50,6 +52,7 @@ impl AccionPendiente {
         match self {
             AccionPendiente::BorrarEvento { pregunta, .. } => pregunta,
             AccionPendiente::Archivo(cambio) => &cambio.pregunta,
+            AccionPendiente::AbrirBusqueda { pregunta, .. } => pregunta,
         }
     }
 
@@ -57,7 +60,7 @@ impl AccionPendiente {
     pub fn vista(&self) -> Option<&crate::compu::archivos::VistaCambio> {
         match self {
             AccionPendiente::Archivo(cambio) => Some(&cambio.vista),
-            AccionPendiente::BorrarEvento { .. } => None,
+            AccionPendiente::BorrarEvento { .. } | AccionPendiente::AbrirBusqueda { .. } => None,
         }
     }
 
@@ -68,7 +71,7 @@ impl AccionPendiente {
             AccionPendiente::BorrarEvento { titulo, .. } => {
                 interpretar_confirmacion(texto).or_else(|| vuelve_a_pedir_borrar(texto, titulo).then_some(true))
             }
-            AccionPendiente::Archivo(_) => interpretar_confirmacion(texto),
+            AccionPendiente::Archivo(_) | AccionPendiente::AbrirBusqueda { .. } => interpretar_confirmacion(texto),
         }
     }
 
@@ -83,6 +86,9 @@ impl AccionPendiente {
                 "Aviso: el cambio en «{}» que esperaba confirmación quedó cancelado porque el usuario dijo otra cosa. \
                  NO está hecho. No digas que lo hiciste; si lo quiere, llamá de nuevo a la herramienta.",
                 cambio.vista.archivo
+            ),
+            AccionPendiente::AbrirBusqueda { consulta, .. } => format!(
+                "Aviso: no abriste la búsqueda de «{consulta}» en el navegador porque el usuario dijo otra cosa."
             ),
         }
     }
@@ -745,7 +751,9 @@ pub fn ejecutar_pendiente(conexion: &mut Connection, accion: &AccionPendiente) -
             Ok((format!("Listo, borré «{}».", evento.titulo), vec![Fuente::Agenda, Fuente::Responsabilidades]))
         }
         // Los de archivos los hace `compu::herramientas::aplicar` (ver ciclo.rs).
-        AccionPendiente::Archivo(_) => Err(Error::Sistema("Ese cambio lo hace la compu.".into())),
+        AccionPendiente::Archivo(_) | AccionPendiente::AbrirBusqueda { .. } => {
+            Err(Error::Sistema("Eso lo hace la compu.".into()))
+        }
     }
 }
 

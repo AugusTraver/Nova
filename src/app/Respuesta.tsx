@@ -2,16 +2,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { pistaDeVoz } from "../lib/voz";
 import { useAsistente } from "../store/asistente";
 import { useVoz } from "../store/voz";
-import type { AccionArchivo } from "../lib/tipos";
+import { textoDelSi } from "../lib/asistente";
 import { AntesYDespues } from "./AntesYDespues";
-
-/** El botón del "sí" según lo que espera (un borrado de la agenda si no hay cambio de archivo). */
-const SI: Record<AccionArchivo, string> = {
-  cambiar: "Sí, cambialo",
-  crear: "Sí, crealo",
-  borrar: "Sí, a la Papelera",
-  deshacer: "Sí, deshacelo",
-};
 
 /**
  * Debajo de la esfera (SPEC 3.2): lo que pediste, qué está haciendo Nova y su
@@ -111,7 +103,7 @@ export function Respuesta() {
               onClick={() => confirmar(true)}
               className="rounded-md border-b border-tinta-3 pb-0.5 text-tinta transition-colors duration-150 hover:border-tinta"
             >
-              {cambio ? SI[cambio.accion] : "Sí, borralo"}
+              {textoDelSi(confirmacion, cambio)}
             </button>
             <button
               type="button"

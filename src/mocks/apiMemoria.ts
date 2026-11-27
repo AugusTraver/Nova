@@ -197,8 +197,18 @@ export function crearApiMemoria(): Api {
     paginas: [{ nombre: "Facultad", direccion: "https://www.frba.utn.edu.ar/" }],
   };
   let tieneKeyYoutube = false;
+  // Buscar en internet (v0.7.4): con key salvo `?sinbuscar`.
+  let tieneKeyBusqueda = !new URLSearchParams(window.location.search).has("sinbuscar");
+  /** Una búsqueda que no salió, esperando el "sí" para abrirla en el navegador. */
+  let busquedaPendiente: string | null = null;
 
   function confirmar(aceptar: boolean): Turno {
+    if (busquedaPendiente !== null) {
+      const consulta = busquedaPendiente;
+      busquedaPendiente = null;
+      if (!aceptar) return { respuesta: "Dale, no toco nada.", confirmacion: null, cambio: null };
+      return { respuesta: `Listo, te la abrí (de prueba: «${consulta}» en Google).`, confirmacion: null, cambio: null };
+    }
     if (archivoPendiente) {
       const cambio = archivoPendiente;
       archivoPendiente = null;
@@ -243,6 +253,50 @@ export function crearApiMemoria(): Api {
       }
     }
     return { archivo: "notas.txt", carpeta: "Documentos", accion, lineas: lineas.slice(0, 8), mas: Math.max(0, lineas.length - 8), nota: null };
+  }
+
+  /**
+   * Buscar en internet en el navegador (v0.7.4): respuestas de ejemplo con su
+   * fuente. `?sinbuscar` hace como que no hay key, y ofrece abrir el navegador.
+   */
+  async function busquedaDePrueba(t: string, alProgreso: (p: Progreso) => void): Promise<Turno | null> {
+    const usar = async (herramienta: string) => {
+      alProgreso({ tipo: "herramienta", nombre: herramienta });
+      await pausa(700);
+      alProgreso({ tipo: "pensando" });
+      await pausa(400);
+    };
+    if (/boca|selecci[oó]n/.test(t) && /(form[oó]|formaci[oó]n|titulares|con qu[eé] (11|once))/.test(t)) {
+      await usar("consultar_formacion");
+      return {
+        respuesta:
+          "Boca salió con un 4-3-3: Montero; Herrera, Di Lollo, Braida y Lozano; Paredes, Delgado y Ascacibar; Merentiel, Velasco y Villa (de prueba).",
+        confirmacion: null,
+        cambio: null,
+      };
+    }
+    const esBusqueda =
+      /(en internet|en la web|fijate|averigu|a qu[eé] hora (abre|cierra)|cu[aá]ndo (sale|se estrena|estrena)|qui[eé]n gan[oó]|c[oó]mo sali[oó]|d[oó]lar)/.test(t);
+    if (!esBusqueda) return null;
+    await usar("buscar_en_internet");
+    const consulta = t.replace(/^(buscame|busc[aá]|fijate|averigu[aá])( en internet| en la web)?\s*/, "").replace(/[¿?]/g, "");
+    if (!tieneKeyBusqueda) {
+      busquedaPendiente = consulta;
+      const pregunta = "Me falta la key del buscador (va en Ajustes). ¿Lo busco en el navegador?";
+      return {
+        respuesta: pregunta,
+        confirmacion: pregunta,
+        cambio: null,
+      };
+    }
+    const respuesta = t.includes("river")
+      ? "Según Olé, River le ganó 2 a 1 a Racing anoche en el Monumental (de prueba)."
+      : /hora (abre|cierra)/.test(t)
+        ? "Según la página de Coto, abre todos los días de 8 a 22 (de prueba)."
+        : /d[oó]lar/.test(t)
+          ? "Según Ámbito, el blue cerró a 1.430 pesos para la venta (de prueba)."
+          : "Según Infobae, la nueva temporada se estrena en junio (de prueba).";
+    return { respuesta, confirmacion: null, cambio: null };
   }
 
   /** Lo de la compu en el navegador: no abre nada, solo dice qué haría. */
@@ -323,11 +377,14 @@ export function crearApiMemoria(): Api {
     alProgreso({ tipo: "pensando" });
     await pausa(900);
     const t = texto.toLowerCase().trim();
-    const hayPendiente = pendiente !== null || archivoPendiente !== null;
+    const hayPendiente = pendiente !== null || archivoPendiente !== null || busquedaPendiente !== null;
     if (hayPendiente && /^(s[ií]|dale|ok)\b/.test(t)) return confirmar(true);
     if (hayPendiente && /^no\b/.test(t)) return confirmar(false);
     pendiente = null;
     archivoPendiente = null;
+    busquedaPendiente = null;
+    const deInternet = await busquedaDePrueba(t, alProgreso);
+    if (deInternet) return deInternet;
     const deLaCompu = await compuDePrueba(t, alProgreso);
     if (deLaCompu) return deLaCompu;
 
@@ -485,6 +542,18 @@ export function crearApiMemoria(): Api {
       tieneKeyYoutube = key.trim() !== "";
       return esperar(tieneKeyYoutube);
     },
+    obtenerBusqueda: () => esperar({ tieneKey: tieneKeyBusqueda }),
+    guardarKeyBusqueda: (key) => {
+      if (key.trim() && !/^[\w-]{1,120}$/.test(key.trim())) {
+        return Promise.reject({ tipo: "validacion", mensaje: "Esa key no parece de Tavily." });
+      }
+      tieneKeyBusqueda = key.trim() !== "";
+      return esperar({ tieneKey: tieneKeyBusqueda });
+    },
+    probarBusqueda: () =>
+      tieneKeyBusqueda
+        ? esperar("Anda. Este mes usaste 12 de 1.000 créditos (una búsqueda gasta 1).")
+        : Promise.reject({ tipo: "validacion", mensaje: "Me falta la key del buscador (va en Ajustes)." }),
     obtenerGoogle: () => esperar(google),
     guardarClienteGoogle: (id, secreto) => {
       if (!id.trim() && !secreto.trim()) {

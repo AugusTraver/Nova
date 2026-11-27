@@ -15,6 +15,7 @@ use super::prompt::{self, Contexto, DIAS_DE_AGENDA};
 use super::proveedor::ProveedorIa;
 use super::seleccion;
 use crate::compu::archivos::VistaCambio;
+use crate::busqueda::{self, Red};
 use crate::compu::{self, Compu};
 use crate::db::Db;
 use crate::dominio::lenguaje::sin_repetir;
@@ -36,6 +37,8 @@ pub struct Asistente {
     pendiente: Mutex<Option<AccionPendiente>>,
     /// Lo que hace cosas en la compu (v0.7.1).
     pub compu: Compu,
+    /// Lo que busca en internet al momento (v0.7.4).
+    pub red: Red,
 }
 
 /// En los tests, una compu que solo anota lo que le piden.
@@ -43,13 +46,13 @@ pub struct Asistente {
 impl Default for Asistente {
     fn default() -> Self {
         let (compu, _) = Compu::de_prueba(Vec::new(), std::env::temp_dir().join("nova-copias-de-prueba"));
-        Asistente::new(compu)
+        Asistente::new(compu, Red::de_prueba(Ok(Vec::new())))
     }
 }
 
 impl Asistente {
-    pub fn new(compu: Compu) -> Self {
-        Asistente { pendiente: Mutex::default(), compu }
+    pub fn new(compu: Compu, red: Red) -> Self {
+        Asistente { pendiente: Mutex::default(), compu, red }
     }
 
     fn tomar_pendiente(&self) -> Option<AccionPendiente> {
@@ -137,6 +140,7 @@ pub fn resolver_pendiente(db: &Db, estado: &Asistente, aceptar: bool, avisos: &d
         (false, _) => "Dale, no toco nada.".to_string(),
         // Un archivo que no se pudo cambiar no es un error del turno: Nova
         // lo dice ("El archivo cambió desde que te lo mostré…").
+        (true, AccionPendiente::AbrirBusqueda { consulta, .. }) => compu::herramientas::abrir_busqueda(&estado.compu, consulta),
         (true, AccionPendiente::Archivo(cambio)) => {
             compu::herramientas::aplicar(&estado.compu, db, cambio, ahora).unwrap_or_else(|motivo| motivo)
         }
@@ -222,6 +226,20 @@ pub async fn responder_con<P: ProveedorIa>(
         }
         sistema.push_str(prompt::COMPU);
     }
+    // Las de internet (v0.7.4): las del tema o, si no se reconoció el tema,
+    // la de buscar (es justo el caso de "no sé").
+    let de_internet: Vec<&str> = match &elegidas {
+        Some(nombres) => nombres.iter().copied().filter(|n| busqueda::herramientas::es_de_internet(n)).collect(),
+        None => vec![busqueda::herramientas::BUSCAR],
+    };
+    if !de_internet.is_empty() {
+        if let Some(lista) = definiciones.as_array_mut() {
+            lista.extend(busqueda::herramientas::definiciones(&de_internet));
+        }
+        if de_internet.contains(&busqueda::herramientas::BUSCAR) {
+            sistema.push_str(prompt::INTERNET);
+        }
+    }
 
     conversacion.push(Mensaje::Sistema(sistema));
     conversacion.extend(historial.iter().cloned());
@@ -249,6 +267,9 @@ pub async fn responder_con<P: ProveedorIa>(
             avisos.progreso(Progreso::Herramienta { nombre: llamada.nombre.clone() });
             let salida = if compu::herramientas::es_de_la_compu(&llamada.nombre) {
                 compu::herramientas::ejecutar(&estado.compu, db, &llamada.nombre, &llamada.argumentos, ahora).await
+            } else if busqueda::herramientas::es_de_internet(&llamada.nombre) {
+                let red = &estado.red;
+                busqueda::herramientas::ejecutar(red, db, &llamada.nombre, &llamada.argumentos, ahora, ajustes_compu.activa).await
             } else {
                 let argumentos = herramientas::con_horas_del_pedido(&llamada.nombre, &llamada.argumentos, texto);
                 // El candado se suelta al terminar esta línea (antes del próximo await).
@@ -461,6 +482,82 @@ mod tests {
         assert!(resolver_pendiente(&db, &estado, true, &avisos, &ahora()).is_err());
     }
 
+    // ---------- v0.7.4: buscar en internet ----------
+
+    fn con_buscador(resultado: Result<Vec<crate::dominio::busqueda::ResultadoWeb>, crate::busqueda::tavily::SinBusqueda>) -> (Asistente, crate::compu::prueba::ManosDePrueba) {
+        let (compu, manos) = Compu::de_prueba(Vec::new(), std::env::temp_dir().join("nova-copias-de-prueba"));
+        (Asistente::new(compu, Red::de_prueba(resultado)), manos)
+    }
+
+    #[tokio::test]
+    async fn busca_y_contesta_diciendo_de_donde_lo_saco() {
+        let db = base_con_analisis();
+        let (estado, _) = con_buscador(Ok(vec![crate::dominio::busqueda::ResultadoWeb {
+            titulo: "River le ganó a Racing".into(),
+            direccion: "https://www.ole.com.ar/river-plate/nota.html".into(),
+            fragmento: "River le ganó 2 a 1 a Racing en el Monumental, con goles de Colidio y Borja.".into(),
+            puntaje: Some(0.9),
+            fecha: None,
+        }]));
+        let modelo = Guion::nuevo(vec![
+            llama("buscar_en_internet", json!({ "consulta": "resultado River anoche", "actualidad": true })),
+            texto("Según Olé, River le ganó 2 a 1 a Racing."),
+        ]);
+        let turno = responder(&modelo, &db, &estado, "fijate quién ganó anoche River", &Registro::default(), &ahora())
+            .await
+            .unwrap();
+        assert_eq!(turno.respuesta, "Según Olé, River le ganó 2 a 1 a Racing.");
+
+        let herramientas = modelo.herramientas.lock().unwrap();
+        assert!(herramientas[0].contains(&"buscar_en_internet".to_string()), "{:?}", herramientas[0]);
+        assert!(!herramientas[0].contains(&"buscar_en_google".to_string()), "no abre el navegador");
+        let recibido = modelo.recibido.lock().unwrap();
+        let Mensaje::Sistema(sistema) = &recibido[0][0] else { panic!() };
+        assert!(sistema.contains("Internet:"), "van las reglas de cuándo buscar");
+        let Some(Mensaje::Herramienta { contenido, .. }) = recibido[1].last() else { panic!() };
+        assert!(contenido.contains("Olé") && !contenido.contains("https://"), "{contenido}");
+    }
+
+    #[tokio::test]
+    async fn si_no_lo_encuentra_el_si_abre_la_busqueda_sin_volver_a_la_ia() {
+        let db = base_con_analisis();
+        let (estado, manos) = con_buscador(Err(crate::busqueda::tavily::SinBusqueda::SinCupo));
+        let modelo = Guion::nuevo(vec![
+            llama("buscar_en_internet", json!({ "consulta": "horario Coto Cabildo" })),
+            texto("Se acabaron las búsquedas gratis del mes. ¿Lo busco en el navegador?"),
+        ]);
+        let turno = responder(&modelo, &db, &estado, "¿a qué hora abre el Coto de Cabildo?", &Registro::default(), &ahora())
+            .await
+            .unwrap();
+        assert_eq!(
+            turno.confirmacion.as_deref(),
+            Some("Se acabaron las búsquedas gratis del mes. ¿Lo busco en el navegador?")
+        );
+        assert!(manos.0.lock().unwrap().is_empty());
+
+        // El guion está vacío: el "dale" lo resuelve Rust.
+        let turno = responder(&modelo, &db, &estado, "dale", &Registro::default(), &ahora()).await.unwrap();
+        assert_eq!(turno.respuesta, "Listo, te la abrí.");
+        assert_eq!(*manos.0.lock().unwrap(), ["abrir https://www.google.com/search?q=horario+Coto+Cabildo"]);
+    }
+
+    #[tokio::test]
+    async fn sin_tema_reconocido_tambien_puede_buscar() {
+        let db = base_con_analisis();
+        let estado = Asistente::default();
+        let modelo = Guion::nuevo(vec![texto("No sé."), texto("¡Hola!")]);
+        responder(&modelo, &db, &estado, "¿de qué color es el caballo blanco de San Martín?", &Registro::default(), &ahora())
+            .await
+            .unwrap();
+        responder(&modelo, &db, &estado, "hola", &Registro::default(), &ahora()).await.unwrap();
+        let herramientas = modelo.herramientas.lock().unwrap();
+        assert!(herramientas[0].contains(&"buscar_en_internet".to_string()));
+        assert!(herramientas[1].is_empty(), "un saludo sigue sin herramientas");
+        let recibido = modelo.recibido.lock().unwrap();
+        let Mensaje::Sistema(sistema) = &recibido[1][0] else { panic!() };
+        assert!(!sistema.contains("Internet:"), "sin la herramienta no van sus reglas");
+    }
+
     #[tokio::test]
     async fn otro_mensaje_descarta_la_confirmacion() {
         let db = base_con_analisis();
@@ -625,7 +722,7 @@ mod tests {
             destino: "Visual Studio Code.lnk".into(),
         }];
         let (compu, manos) = Compu::de_prueba(programas, prueba.ruta("copias"));
-        let estado = Asistente::new(compu);
+        let estado = Asistente::new(compu, Red::real());
         let cliente = crate::asistente::proveedor::AjustesIa::default()
             .cliente_de(crate::asistente::proveedor::TipoProveedor::Groq, crate::llavero::leer("groq-api-key").unwrap())
             .unwrap();
@@ -648,5 +745,34 @@ mod tests {
         }
         println!("{total:>6} tokens en total ({} por pedido)", total / pedidos.len() as u64);
         println!("La compu de prueba hizo: {:?}", manos.0.lock().unwrap());
+    }
+
+    /// Pedidos que buscan en internet (v0.7.4), con Groq y Tavily de verdad:
+    /// gasta unos 15.000 tokens de Groq y 2 de los 1.000 créditos de Tavily.
+    /// El de Boca es para comparar con uno que no busca.
+    /// `cargo test tokens_con_busqueda -- --ignored --nocapture`.
+    #[tokio::test]
+    #[ignore]
+    async fn tokens_con_busqueda() {
+        let db = base_con_analisis();
+        let (compu, manos) = Compu::de_prueba(Vec::new(), std::env::temp_dir().join("nova-copias-de-prueba"));
+        let estado = Asistente::new(compu, Red::real());
+        let cliente = crate::asistente::proveedor::AjustesIa::default()
+            .cliente_de(crate::asistente::proveedor::TipoProveedor::Groq, crate::llavero::leer("groq-api-key").unwrap())
+            .unwrap();
+        let avisos = Registro::default();
+        let pedidos = ["¿cuándo juega Boca?", "fijate quién ganó el último partido de River", "¿a qué hora abre el Coto de Cabildo?"];
+        for (i, pedido) in pedidos.iter().enumerate() {
+            if i > 0 {
+                // Que cada pedido arranque con el minuto de Groq casi libre.
+                tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+            }
+            let antes = cliente.tokens_usados();
+            let turno = responder_con(&cliente, &db, &estado, pedido, true, &avisos, &Ahora::del_sistema()).await;
+            let gasto = cliente.tokens_usados() - antes;
+            println!("{gasto:>6} tokens  «{pedido}» → {:?}", turno.map(|t| (t.respuesta, t.confirmacion)));
+        }
+        println!("Herramientas: {:?}", avisos.progreso.lock().unwrap());
+        assert!(manos.0.lock().unwrap().is_empty(), "no abrió el navegador");
     }
 }
