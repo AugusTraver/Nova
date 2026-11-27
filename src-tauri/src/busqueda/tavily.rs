@@ -202,13 +202,25 @@ fn sin_internet(e: reqwest::Error) -> SinBusqueda {
 /// consola si algo falla.
 pub async fn buscar(pedido: &Pedido, key: Option<&str>) -> Result<Vec<ResultadoWeb>, SinBusqueda> {
     let key = key.map(str::trim).filter(|k| !k.is_empty()).ok_or(SinBusqueda::SinKey)?;
-    let respuesta = cliente()?
-        .post(format!("{SITIO}/search"))
-        .bearer_auth(key)
-        .json(&cuerpo(pedido))
-        .send()
-        .await
-        .map_err(sin_internet)?;
+    let mut c = cuerpo(pedido);
+    let resultados = pedir(&c, key).await?;
+    // Con el país y la lista de dominios juntos, Tavily a veces no trae nada
+    // ("horario de apertura Coto Cabildo": 0; sin el país, 6). Se prueba una
+    // vez sin el país (1 crédito más, solo en ese caso).
+    if resultados.is_empty() && sin_pais(&mut c) {
+        return pedir(&c, key).await;
+    }
+    Ok(resultados)
+}
+
+/// Le saca el país al pedido. `false` si no tenía (el modo noticias).
+fn sin_pais(cuerpo: &mut Value) -> bool {
+    cuerpo.as_object_mut().is_some_and(|c| c.remove("country").is_some())
+}
+
+async fn pedir(cuerpo: &Value, key: &str) -> Result<Vec<ResultadoWeb>, SinBusqueda> {
+    let respuesta =
+        cliente()?.post(format!("{SITIO}/search")).bearer_auth(key).json(cuerpo).send().await.map_err(sin_internet)?;
     let estado = respuesta.status().as_u16();
     let texto = respuesta.text().await.map_err(sin_internet)?;
     leer(estado, &texto)
@@ -243,6 +255,17 @@ mod tests {
         assert_eq!(c["search_depth"], "advanced");
         assert_eq!((c["topic"].as_str(), c["country"].as_str()), (Some("general"), Some("argentina")));
         assert!(c.get("time_range").is_none());
+    }
+
+    #[test]
+    fn el_reintento_saca_solo_el_pais() {
+        let p = Pedido { consulta: "horario de apertura Coto Cabildo".into(), actualidad: false, profundo: false };
+        let mut c = cuerpo(&p);
+        assert!(sin_pais(&mut c));
+        assert!(c.get("country").is_none());
+        assert!(c["exclude_domains"].is_array());
+        // En noticias no hay país: no se repite.
+        assert!(!sin_pais(&mut cuerpo(&Pedido { actualidad: true, ..p })));
     }
 
     #[test]
