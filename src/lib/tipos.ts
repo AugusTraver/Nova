@@ -120,6 +120,18 @@ export interface Turno {
   borrador?: VistaBorrador | null;
 }
 
+// ---- Spotify (v0.8, ver src-tauri/src/spotify) ----
+
+/** El ID del cliente y el permiso nunca salen del llavero. */
+export interface VistaSpotify {
+  tieneCliente: boolean;
+  conectado: boolean;
+  /** Esperando que aceptes en el navegador. */
+  conectando: boolean;
+  /** La dirección que hay que registrar en el panel de desarrolladores de Spotify. */
+  redireccion: string;
+}
+
 // ---- Gmail (v0.8, ver src-tauri/src/google/mails.rs) ----
 
 /** Un borrador esperando el "sí". Nova nunca manda: queda en Borradores. */

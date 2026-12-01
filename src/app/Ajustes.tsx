@@ -27,6 +27,7 @@ import { AjustesCompu } from "./AjustesCompu";
 import { AjustesGmail, aLista, type TextoGmail } from "./AjustesGmail";
 import { AjustesInternet } from "./AjustesInternet";
 import { AjustesPerfil } from "./AjustesPerfil";
+import { AjustesSpotify } from "./AjustesSpotify";
 import { AjustesVoz } from "./AjustesVoz";
 
 const REGLAS: { clave: keyof Reglas; texto: string; ayuda: string }[] = [
@@ -286,6 +287,7 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
         <>
           <AjustesCalendar />
           {gmail && <AjustesGmail texto={gmail} alCambiar={setGmail} />}
+          <AjustesSpotify />
           <AjustesBusqueda />
         </>
       ),

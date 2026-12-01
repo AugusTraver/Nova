@@ -25,6 +25,7 @@ import type {
   Turno,
   VistaBorrador,
   VistaGoogle,
+  VistaSpotify,
   AjustesGmail,
 } from "../lib/tipos";
 import { LARGO_SOBRE_VOS } from "../lib/tipos";
@@ -104,6 +105,17 @@ export function crearApiMemoria(): Api {
   let borradorPendiente: VistaBorrador | null = null;
   /** Un programa esperando el "sí" para cerrarse (v0.8). */
   let cierrePendiente: string | null = null;
+  /** Spotify (v0.8): `?spotify` arranca conectado; `?sinspotify` sin ningún Spotify abierto. */
+  const parametros = new URLSearchParams(window.location.search);
+  let spotify: VistaSpotify = {
+    tieneCliente: parametros.has("spotify"),
+    conectado: parametros.has("spotify"),
+    conectando: false,
+    redireccion: "http://127.0.0.1:43821/callback",
+  };
+  let spotifyAbierto = !parametros.has("sinspotify");
+  let abrirSpotifyPendiente: string | null = null;
+  let cancelarSpotify = false;
   let cancelarConexion = false;
 
   if (parametrosCalendar.has("calendar")) {
@@ -212,6 +224,13 @@ export function crearApiMemoria(): Api {
   let busquedaPendiente: string | null = null;
 
   function confirmar(aceptar: boolean): Turno {
+    if (abrirSpotifyPendiente !== null) {
+      const que = abrirSpotifyPendiente;
+      abrirSpotifyPendiente = null;
+      if (!aceptar) return { respuesta: "Dale, no abro nada.", confirmacion: null, cambio: null };
+      spotifyAbierto = true;
+      return { respuesta: `Abrí Spotify y puse ${que} (de prueba).`, confirmacion: null, cambio: null };
+    }
     if (cierrePendiente !== null) {
       const programa = cierrePendiente;
       cierrePendiente = null;
@@ -359,6 +378,34 @@ export function crearApiMemoria(): Api {
     };
   }
 
+  /**
+   * Spotify en el navegador (v0.8): "poné algo para estudiar", "¿qué suena?",
+   * "pasá de tema" y "pausá". No suena nada de verdad.
+   */
+  async function musicaDePrueba(t: string, alProgreso: (p: Progreso) => void): Promise<Turno | null> {
+    const usar = async (herramienta: string) => {
+      alProgreso({ tipo: "herramienta", nombre: herramienta });
+      await pausa(600);
+    };
+    if (/(qu[eé] (est[aá] )?sonando|qu[eé] suena|qu[eé] tema es)/.test(t)) {
+      await usar("que_suena");
+      return { respuesta: "Está sonando «Weightless» de Marconi Union en Spotify (de prueba).", confirmacion: null, cambio: null };
+    }
+    if (/(pon[eé]|poneme).*(algo|m[uú]sica|playlist|para estudiar|lofi)/.test(t)) {
+      await usar("poner_musica");
+      if (!spotify.conectado) {
+        return { respuesta: "Spotify no está conectado: conectalo en Ajustes > Conexiones (de prueba).", confirmacion: null, cambio: null };
+      }
+      if (!spotifyAbierto) {
+        abrirSpotifyPendiente = "la playlist «Lo-Fi Beats»";
+        const pregunta = "No hay ningún Spotify abierto. ¿Lo abro y pongo la playlist «Lo-Fi Beats»?";
+        return { respuesta: pregunta, confirmacion: pregunta, cambio: null };
+      }
+      return { respuesta: "Te puse la playlist «Lo-Fi Beats» en Spotify (de prueba).", confirmacion: null, cambio: null };
+    }
+    return null;
+  }
+
   /** Lo de la compu en el navegador: no abre nada, solo dice qué haría. */
   async function compuDePrueba(t: string, alProgreso: (p: Progreso) => void): Promise<Turno | null> {
     const hecho = async (herramienta: string, respuesta: string): Promise<Turno> => {
@@ -455,7 +502,12 @@ export function crearApiMemoria(): Api {
     await pausa(900);
     const t = texto.toLowerCase().trim();
     const hayPendiente =
-      pendiente !== null || archivoPendiente !== null || busquedaPendiente !== null || borradorPendiente !== null || cierrePendiente !== null;
+      pendiente !== null ||
+      archivoPendiente !== null ||
+      busquedaPendiente !== null ||
+      borradorPendiente !== null ||
+      cierrePendiente !== null ||
+      abrirSpotifyPendiente !== null;
     if (hayPendiente && /^(s[ií]|dale|ok)\b/.test(t)) return confirmar(true);
     if (hayPendiente && /^no\b/.test(t)) return confirmar(false);
     pendiente = null;
@@ -463,6 +515,9 @@ export function crearApiMemoria(): Api {
     busquedaPendiente = null;
     borradorPendiente = null;
     cierrePendiente = null;
+    abrirSpotifyPendiente = null;
+    const deMusica = await musicaDePrueba(t, alProgreso);
+    if (deMusica) return deMusica;
     const deGmail = await gmailDePrueba(t, alProgreso);
     if (deGmail) return deGmail;
     const deInternet = await busquedaDePrueba(t, alProgreso);
@@ -637,6 +692,30 @@ export function crearApiMemoria(): Api {
         ? esperar("Anda. Este mes usaste 12 de 1.000 créditos (una búsqueda gasta 1).")
         : Promise.reject({ tipo: "validacion", mensaje: "Me falta la key del buscador (va en Ajustes)." }),
     obtenerGoogle: () => esperar(google),
+    obtenerSpotify: () => esperar(spotify),
+    guardarClienteSpotify: (id) => {
+      if (id.trim() && !/^[0-9a-f]{32}$/i.test(id.trim())) {
+        return Promise.reject({ tipo: "validacion", mensaje: "Ese ID no parece de Spotify: son 32 letras y números." });
+      }
+      spotify = { ...spotify, tieneCliente: id.trim() !== "", conectado: id.trim() !== "" && spotify.conectado };
+      return esperar(spotify);
+    },
+    conectarSpotify: async () => {
+      cancelarSpotify = false;
+      spotify = { ...spotify, conectando: true };
+      await pausa(2000);
+      spotify = { ...spotify, conectando: false };
+      if (cancelarSpotify) throw { tipo: "validacion", mensaje: "Se canceló la conexión con Spotify." };
+      spotify = { ...spotify, conectado: true };
+      return esperar(spotify);
+    },
+    cancelarConexionSpotify: async () => {
+      cancelarSpotify = true;
+    },
+    desconectarSpotify: () => {
+      spotify = { ...spotify, conectado: false };
+      return esperar(spotify);
+    },
     obtenerAjustesGmail: () => esperar(ajustesGmail),
     guardarAjustesGmail: (nuevos) => {
       const limpiar = (l: string[]) => [...new Set(l.map((e) => e.trim().replace(/^@/, "").toLowerCase()).filter(Boolean))];
