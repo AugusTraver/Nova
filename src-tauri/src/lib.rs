@@ -101,6 +101,7 @@ pub fn run() {
             comandos::desactivar_voz,
             comandos::pausar_escucha,
             comandos::reanudar_escucha,
+            comandos::pausa_por_ajustes,
             comandos::esperar_respuesta,
             comandos::hablar,
             comandos::callar,

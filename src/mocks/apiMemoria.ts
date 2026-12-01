@@ -673,6 +673,7 @@ export function crearApiMemoria(): Api {
     desactivarVoz: vozDePrueba.desactivar,
     pausarEscucha: vozDePrueba.pausar,
     reanudarEscucha: vozDePrueba.reanudar,
+    pausaPorAjustes: vozDePrueba.pausaAjustes,
     esperarRespuesta: vozDePrueba.esperar,
     hablar: vozDePrueba.hablar,
     callar: vozDePrueba.callar,

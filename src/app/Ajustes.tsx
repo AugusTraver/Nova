@@ -62,6 +62,13 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
   const widgetsMovidos = useDisposicion((s) => Object.keys(s.disposicion).length > 0);
   const restablecerWidgets = useDisposicion((s) => s.restablecer);
 
+  // Mientras Ajustes está abierto Nova no escucha (ni "Oye Nova"). Si se
+  // cierra el panel con Ajustes abierto, Rust levanta la pausa igual.
+  useEffect(() => {
+    void api.pausaPorAjustes(true).catch(() => {});
+    return () => void api.pausaPorAjustes(false).catch(() => {});
+  }, []);
+
   useEffect(() => {
     api.obtenerAjustes().then(setAjustes, (e: unknown) => setError(mensajeDeError(e)));
     const fallo = (e: unknown) => setError(mensajeDeError(e));

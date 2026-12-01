@@ -150,6 +150,8 @@ export interface Api {
   desactivarVoz(): Promise<void>;
   pausarEscucha(): Promise<void>;
   reanudarEscucha(): Promise<void>;
+  /** Ajustes se abrió o se cerró: mientras está abierto, Nova no escucha (v0.8). */
+  pausaPorAjustes(abierto: boolean): Promise<void>;
   esperarRespuesta(): Promise<void>;
   hablar(texto: string): Promise<void>;
   callar(): Promise<void>;
@@ -248,6 +250,7 @@ const apiTauri: Api = {
   desactivarVoz: () => invoke("desactivar_voz"),
   pausarEscucha: () => invoke("pausar_escucha"),
   reanudarEscucha: () => invoke("reanudar_escucha"),
+  pausaPorAjustes: (abierto) => invoke("pausa_por_ajustes", { abierto }),
   esperarRespuesta: () => invoke("esperar_respuesta"),
   hablar: (texto) => invoke("hablar", { texto }),
   callar: () => invoke("callar"),

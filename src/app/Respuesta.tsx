@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { pistaDeVoz } from "../lib/voz";
 import { useAsistente } from "../store/asistente";
+import { usePanel } from "../store/panel";
 import { useVoz } from "../store/voz";
 import { textoDelSi } from "../lib/asistente";
 import { AntesYDespues } from "./AntesYDespues";
@@ -27,6 +28,7 @@ export function Respuesta() {
   // título y la fecha reales), no la versión del modelo.
   const texto = confirmacion ?? respuesta;
   const voz = useVoz((s) => s.estado);
+  const enAjustes = usePanel((s) => s.edicion === "ajustes");
   const parcial = useVoz((s) => s.parcial);
   const errorDeVoz = useVoz((s) => (s.estado === "error" ? s.mensaje : null));
   // Mientras hablás, lo que vas diciendo ocupa el lugar del pedido.
@@ -36,7 +38,7 @@ export function Respuesta() {
     : pedido && confirmacion === null
       ? `«${pedido}»`
       : paso === null && texto === null && error === null
-        ? (errorDeVoz ?? pistaDeVoz(voz) ?? "")
+        ? (errorDeVoz ?? pistaDeVoz(voz, enAjustes) ?? "")
         : "";
   // Una sola "vista" a la vez; la clave hace que se crucen con un fundido.
   const clave = paso !== null ? "paso" : error !== null ? "error" : texto !== null ? `r:${texto}` : "nada";

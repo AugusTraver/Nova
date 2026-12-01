@@ -1008,6 +1008,13 @@ pub fn reanudar_escucha(app: AppHandle, db: State<'_, Db>, voz: State<'_, Voz>) 
     orden_voz(&app, &db, &voz, Orden::Reanudar)
 }
 
+/// Se abrió o cerró Ajustes (v0.8): abierto, no escucha ni espera "Oye Nova".
+/// Al cerrarse el panel la pausa se levanta sola (`Orden::Desactivar`).
+#[tauri::command]
+pub fn pausa_por_ajustes(app: AppHandle, db: State<'_, Db>, voz: State<'_, Voz>, abierto: bool) -> Resultado<()> {
+    orden_voz(&app, &db, &voz, Orden::PausaAjustes(abierto))
+}
+
 /// El asistente está pensando (pedido escrito): no escuchar mientras tanto.
 #[tauri::command]
 pub fn esperar_respuesta(app: AppHandle, db: State<'_, Db>, voz: State<'_, Voz>) -> Resultado<()> {
