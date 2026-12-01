@@ -143,6 +143,7 @@ async fn vuelta(app: &AppHandle, clientes: &Clientes) -> DuracionStd {
     if calendario(app, &db, panel_abierto).await {
         cambios.extend([Fuente::Agenda, Fuente::Responsabilidades]);
     }
+    gmail(app, &db, panel_abierto).await;
 
     if !cambios.is_empty() {
         let _ = app.emit(EVENTO_DATOS_CAMBIADOS, &cambios);
@@ -202,6 +203,33 @@ async fn calendario(app: &AppHandle, db: &Db, panel_abierto: bool) -> bool {
             };
             con_base(db, |c| cache::anotar_error(c, sincro_google::CLAVE, &mensaje, &ahora));
             error_antes.as_deref() != Some(mensaje.as_str())
+        }
+    }
+}
+
+/// Gmail (v0.8): los importantes sin leer, cada 2 minutos con el panel
+/// abierto y cada 5 cerrado. Los usan el resumen del día y los avisos. Sin
+/// internet se espacia como los demás datos.
+async fn gmail(app: &AppHandle, db: &Db, panel_abierto: bool) {
+    let ahora = Ahora::del_sistema();
+    let Some(ajustes) = con_base(db, |c| {
+        Ok(google::mails::conectado(c).then(|| preferencias::gmail(c)).transpose()?)
+    })
+    .flatten() else {
+        return;
+    };
+    if !vencida(db, google::mails::CLAVE, &ahora) {
+        return;
+    }
+    let asistente = app.state::<crate::asistente::ciclo::Asistente>();
+    let intervalo = if panel_abierto { Duration::minutes(2) } else { Duration::minutes(5) };
+    match google::mails::revisar_importantes(&asistente.correo, &ajustes).await {
+        Ok(lista) => {
+            con_base(db, |c| cache::guardar(c, google::mails::CLAVE, &lista, ahora.momento + intervalo, &ahora));
+        }
+        Err(falla) => {
+            eprintln!("Gmail: {}", falla.mensaje());
+            con_base(db, |c| cache::anotar_error(c, google::mails::CLAVE, &google::mails::explicar(&falla), &ahora));
         }
     }
 }

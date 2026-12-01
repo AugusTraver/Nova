@@ -16,11 +16,17 @@
 //! hora abre…?") y el tema Formación, `consultar_formacion` ("¿con qué 11
 //! formó Boca?"). "Buscá" solo abre el navegador si no es una búsqueda en
 //! internet ("buscame en Google…" sí, "buscame en internet…" no).
+//!
+//! Desde v0.8, el tema Mail suma las herramientas de Gmail ("¿me llegó algo
+//! de la facu?", "contestale al profe que…"). Como las de la compu, nunca
+//! van cuando no se reconoce el tema, y con un pedido de mails las palabras
+//! débiles de otros temas ("hoy", "facu") no suman nada.
 
 use std::path::Path;
 
 use crate::busqueda::herramientas::{BUSCAR, FORMACION};
 use crate::compu::herramientas::{ABRIR, ARCHIVOS, MUSICA};
+use crate::google::mails::TODAS as GMAIL;
 use crate::dominio::compu::se_puede_abrir_con_programa;
 use crate::dominio::lenguaje::normalizar;
 
@@ -42,6 +48,8 @@ enum Tema {
     Internet,
     /// v0.7.4: con qué once salió Boca o la Selección.
     Formacion,
+    /// v0.8: buscar y leer mails, y dejar borradores.
+    Mail,
 }
 
 impl Tema {
@@ -50,7 +58,7 @@ impl Tema {
     #[cfg(test)]
     const DE_SIEMPRE: [Tema; 6] =
         [Tema::Agenda, Tema::Responsabilidades, Tema::Materias, Tema::Futbol, Tema::Noticias, Tema::Resumen];
-    const TODOS: [Tema; 12] = [
+    const TODOS: [Tema; 13] = [
         Tema::Agenda,
         Tema::Responsabilidades,
         Tema::Materias,
@@ -63,6 +71,7 @@ impl Tema {
         Tema::Temporizador,
         Tema::Internet,
         Tema::Formacion,
+        Tema::Mail,
     ];
 
     fn es_de_la_compu(self) -> bool {
@@ -83,6 +92,7 @@ impl Tema {
             Tema::Temporizador => &["poner_temporizador"],
             Tema::Internet => &[BUSCAR],
             Tema::Formacion => &[FORMACION],
+            Tema::Mail => &GMAIL,
         }
     }
 
@@ -136,6 +146,11 @@ impl Tema {
             ],
             Tema::Formacion => &[
                 "formo", "formaron", "formacion*", "alineacion*", "alineo", "alinearon", "esquema", "suplente*",
+            ],
+            Tema::Mail => &[
+                "mail", "mails", "email*", "e mail", "correo*", "gmail", "inbox", "bandeja de entrada", "borrador*",
+                "me llego", "me llegaron", "llego algo", "llegaron mails", "me escribio", "me escribieron",
+                "me contesto", "me respondio", "contestale", "contestales", "respondele", "respondeles", "escribile",
             ],
         }
     }
@@ -216,7 +231,11 @@ fn temas(texto: &str) -> Vec<Tema> {
     let debiles = Tema::TODOS.into_iter().filter(|t| Tema::coincide(t.palabras_debiles(), &palabras, &frase));
     // Una débil de la compu ("subí", "siguiente") solo cuenta si ya hay otra
     // de la compu; una débil de los otros temas, solo si no la hay.
-    let debiles: Vec<Tema> = debiles.filter(|t| t.es_de_la_compu() == de_la_compu).collect();
+    let mut debiles: Vec<Tema> = debiles.filter(|t| t.es_de_la_compu() == de_la_compu).collect();
+    // "¿Me llegó algo de la facu hoy?" no es de materias ni de la agenda.
+    if fuertes.contains(&Tema::Mail) {
+        debiles.clear();
+    }
     Tema::TODOS.into_iter().filter(|t| fuertes.contains(t) || debiles.contains(t)).collect()
 }
 
@@ -424,6 +443,29 @@ mod tests {
         assert!(!busca(&elegidas("¿qué noticias hay?")));
         assert!(!busca(&elegidas("recordame comprar leche")));
         assert_eq!(para_el_pedido("hola Nova", None), Some(vec![]));
+    }
+
+    // ---------- v0.8 ----------
+
+    #[test]
+    fn los_mails_llevan_solo_lo_de_gmail() {
+        for pedido in [
+            "¿Me llegó algo de la facu?",
+            "¿qué mails importantes tengo?",
+            "fijate si me escribió el profe de Análisis hoy",
+            "revisá el correo",
+            "contestale al profe que voy el jueves",
+            "¿tengo algo nuevo en Gmail?",
+        ] {
+            let h = elegidas(pedido);
+            assert!(h.contains(&"buscar_mails"), "{pedido}: {h:?}");
+            assert!(!h.contains(&"crear_materia") && !h.contains(&"crear_evento"), "{pedido}: {h:?}");
+        }
+        // Sin tema reconocido no van las de Gmail.
+        assert_eq!(para_el_pedido("ponele color rojo", None), None);
+        assert!(!elegidas("¿qué tengo mañana?").contains(&"buscar_mails"));
+        // "Dale" después de un mail sigue con Gmail (para el borrador).
+        assert!(para_el_pedido("dale, decile que sí", Some("¿qué me escribió Juan por mail?")).unwrap().contains(&"crear_borrador"));
     }
 
     #[test]

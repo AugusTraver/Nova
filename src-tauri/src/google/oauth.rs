@@ -28,6 +28,18 @@ pub const CUENTA_PERMISO: &str = "google_permiso";
 /// Solo los eventos de los calendarios que son tuyos (ni compartidos ni la
 /// configuración de la cuenta).
 pub const ALCANCE: &str = "https://www.googleapis.com/auth/calendar.events.owned";
+/// Gmail (v0.8): leer los mails y crear borradores. `gmail.compose` también
+/// dejaría mandar, pero Nova nunca llama a esa parte de la API.
+pub const ALCANCE_GMAIL_LEER: &str = "https://www.googleapis.com/auth/gmail.readonly";
+pub const ALCANCE_GMAIL_BORRADORES: &str = "https://www.googleapis.com/auth/gmail.compose";
+const ALCANCES: [&str; 3] = [ALCANCE, ALCANCE_GMAIL_LEER, ALCANCE_GMAIL_BORRADORES];
+
+/// ¿Los permisos que diste incluyen Gmail? Google deja destildar cada uno
+/// al aceptar, así que se mira lo que devolvió de verdad.
+pub fn incluye_gmail(alcances: &str) -> bool {
+    let dados: Vec<&str> = alcances.split_whitespace().collect();
+    dados.contains(&ALCANCE_GMAIL_LEER) && dados.contains(&ALCANCE_GMAIL_BORRADORES)
+}
 
 const URL_AUTORIZAR: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const URL_TOKEN: &str = "https://oauth2.googleapis.com/token";
@@ -90,7 +102,7 @@ pub fn direccion_autorizar(cliente_id: &str, redireccion: &str, desafio: &str, e
         .append_pair("client_id", cliente_id)
         .append_pair("redirect_uri", redireccion)
         .append_pair("response_type", "code")
-        .append_pair("scope", ALCANCE)
+        .append_pair("scope", &ALCANCES.join(" "))
         .append_pair("code_challenge", desafio)
         .append_pair("code_challenge_method", "S256")
         .append_pair("state", estado)
@@ -188,7 +200,7 @@ impl Intento {
         let pedido = String::from_utf8_lossy(&buffer[..leidos]);
         let vuelta = leer_vuelta(pedido.lines().next().unwrap_or_default(), &self.estado);
         let (titulo, texto, resultado) = match vuelta {
-            Vuelta::Codigo(codigo) => ("Listo", "Nova ya puede usar tu Google Calendar. Podés cerrar esta pestaña y volver.", Some(Ok(codigo))),
+            Vuelta::Codigo(codigo) => ("Listo", "Nova ya puede usar tu Google Calendar y tu Gmail. Podés cerrar esta pestaña y volver.", Some(Ok(codigo))),
             Vuelta::Rechazo(_) => (
                 "No se conectó",
                 "No le diste permiso a Nova. Si fue sin querer, probá de nuevo desde Ajustes.",
@@ -224,6 +236,9 @@ pub struct Tokens {
     pub expires_in: u64,
     #[serde(default)]
     pub refresh_token: Option<String>,
+    /// Los permisos que diste de verdad, separados por espacios.
+    #[serde(default)]
+    pub scope: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -334,9 +349,18 @@ mod tests {
         let d = direccion_autorizar("123.apps.googleusercontent.com", "http://127.0.0.1:5555/", "abc", "xyz");
         assert!(d.starts_with("https://accounts.google.com/o/oauth2/v2/auth?client_id=123.apps.googleusercontent.com&"));
         assert!(d.contains("redirect_uri=http%3A%2F%2F127.0.0.1%3A5555%2F"));
-        assert!(d.contains("scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar.events.owned"));
+        assert!(d.contains("scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar.events.owned+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgmail.readonly+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgmail.compose"));
         assert!(d.contains("code_challenge_method=S256"));
         assert!(d.contains("access_type=offline"));
+    }
+
+    #[test]
+    fn sabe_si_le_diste_gmail() {
+        let todos = ALCANCES.join(" ");
+        assert!(incluye_gmail(&todos));
+        assert!(!incluye_gmail(ALCANCE));
+        // Destildaste "crear borradores" al aceptar.
+        assert!(!incluye_gmail(&format!("{ALCANCE} {ALCANCE_GMAIL_LEER}")));
     }
 
     #[test]

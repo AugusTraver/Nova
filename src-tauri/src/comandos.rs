@@ -241,8 +241,9 @@ pub async fn enviar_mensaje(
 }
 
 /// Los botones "Sí, borralo" / "No" debajo de la esfera.
+/// Es `async` desde v0.8: dejar un borrador espera a Gmail.
 #[tauri::command]
-pub fn confirmar_accion(
+pub async fn confirmar_accion(
     app: AppHandle,
     db: State<'_, Db>,
     asistente: State<'_, Asistente>,
@@ -250,7 +251,7 @@ pub fn confirmar_accion(
     progreso: Channel<Progreso>,
 ) -> Resultado<Turno> {
     let avisos = AvisosTauri { app, canal: progreso };
-    ciclo::resolver_pendiente(&db, &asistente, aceptar, &avisos, &Ahora::del_sistema())
+    ciclo::resolver_pendiente(&db, &asistente, aceptar, &avisos, &Ahora::del_sistema()).await
 }
 
 #[tauri::command]
@@ -377,6 +378,9 @@ pub struct VistaGoogle {
     /// La última vez que sincronizó bien (ISO 8601).
     pub sincronizado_en: Option<String>,
     pub primera_vez: Option<sincro_google::Resumen>,
+    /// Conectado con el permiso de Gmail (v0.8). Conectado sin esto = hay
+    /// que reconectar una vez para sumar Gmail.
+    pub gmail: bool,
 }
 
 fn vista_google(db: &Db, google: &Google) -> Resultado<VistaGoogle> {
@@ -389,7 +393,31 @@ fn vista_google(db: &Db, google: &Google) -> Resultado<VistaGoogle> {
         error: if conectado { cache.error } else { None },
         sincronizado_en: if conectado { cache.obtenido_en } else { None },
         primera_vez: cache.datos.and_then(|d| d.primera_vez),
+        gmail: crate::google::mails::conectado(&db.conexion()),
     })
+}
+
+// ---------- Gmail (v0.8) ----------
+
+#[tauri::command]
+pub fn obtener_ajustes_gmail(db: State<'_, Db>) -> Resultado<crate::dominio::gmail::AjustesGmail> {
+    preferencias::gmail(&db.conexion())
+}
+
+/// Los remitentes de la facu y los importantes. Devuelve lo guardado (limpio).
+#[tauri::command]
+pub fn guardar_ajustes_gmail(
+    db: State<'_, Db>,
+    fondo: State<'_, Fondo>,
+    ajustes: crate::dominio::gmail::AjustesGmail,
+) -> Resultado<crate::dominio::gmail::AjustesGmail> {
+    let ajustes = ajustes.validar().map_err(Error::Validacion)?;
+    let conexion = db.conexion();
+    preferencias::guardar(&conexion, preferencias::GMAIL, &ajustes)?;
+    // Lo importante puede haber cambiado: se revisa de nuevo.
+    crate::repos::cache::vencer(&conexion, crate::google::mails::CLAVE, &Ahora::del_sistema())?;
+    fondo.despertar();
+    Ok(ajustes)
 }
 
 #[tauri::command]
@@ -467,6 +495,8 @@ async fn conectar(app: &AppHandle, cliente: &oauth::Cliente) -> Resultado<()> {
         Error::Validacion("Google no mandó un permiso duradero. Quitá Nova en myaccount.google.com/permissions y probá de nuevo.".into())
     })?;
     llavero::guardar(oauth::CUENTA_PERMISO, &permiso)?;
+    // Qué permisos diste de verdad (Gmail se puede destildar al aceptar).
+    preferencias::guardar(&app.state::<Db>().conexion(), preferencias::GOOGLE_ALCANCES, &tokens.scope.clone().unwrap_or_default())?;
     google.api.recordar_acceso(tokens.access_token, tokens.expires_in);
     // Se empieza de cero: la primera vuelta trae todo y junta por id, sin duplicar.
     sincro_google::olvidar(&app.state::<Db>().conexion())?;
@@ -492,6 +522,8 @@ pub async fn desconectar_google(app: AppHandle) -> Resultado<VistaGoogle> {
     google.api.olvidar_acceso();
     let db = app.state::<Db>();
     sincro_google::olvidar(&db.conexion())?;
+    preferencias::guardar(&db.conexion(), preferencias::GOOGLE_ALCANCES, &String::new())?;
+    crate::repos::cache::borrar(&db.conexion(), crate::google::mails::CLAVE)?;
     let _ = app.emit(EVENTO_DATOS_CAMBIADOS, [Fuente::Agenda]);
     vista_google(&db, &google)
 }
@@ -1144,8 +1176,8 @@ mod tests {
         assert_eq!(claves(&serde_json::to_value(&fisica).unwrap()), ["color", "id", "nombre"]);
 
         // Asistente (src/lib/tipos.ts: Turno, Progreso, Fuente, VistaAjustesIa).
-        let turno = Turno { respuesta: "Listo.".into(), confirmacion: Some("¿Borro?".into()), cambio: None };
-        assert_eq!(claves(&serde_json::to_value(&turno).unwrap()), ["cambio", "confirmacion", "respuesta"]);
+        let turno = Turno { respuesta: "Listo.".into(), confirmacion: Some("¿Borro?".into()), cambio: None, borrador: None };
+        assert_eq!(claves(&serde_json::to_value(&turno).unwrap()), ["borrador", "cambio", "confirmacion", "respuesta"]);
         assert_eq!(serde_json::to_value(Progreso::Pensando).unwrap(), json!({ "tipo": "pensando" }));
         assert_eq!(
             serde_json::to_value(Progreso::Herramienta { nombre: "crear_evento".into() }).unwrap(),
@@ -1196,7 +1228,7 @@ mod tests {
         let v = serde_json::to_value(&vista).unwrap();
         assert_eq!(claves(&v), ["accion", "archivo", "carpeta", "lineas", "mas", "nota"]);
         assert_eq!(v["lineas"][0], json!({ "tipo": "sale", "inicio": "el ", "marca": "martes", "fin": "" }));
-        let turno = serde_json::to_value(Turno { respuesta: "¿Cambio?".into(), confirmacion: None, cambio: Some(vista) }).unwrap();
+        let turno = serde_json::to_value(Turno { respuesta: "¿Cambio?".into(), confirmacion: None, cambio: Some(vista), borrador: None }).unwrap();
         assert_eq!(turno["cambio"]["accion"], "cambiar");
 
         let ajustes = AjustesCompu {
@@ -1223,10 +1255,22 @@ mod tests {
             error: None,
             sincronizado_en: Some("2026-11-17T12:00:00-03:00".into()),
             primera_vez: Some(sincro_google::Resumen { traidos: 3, subidos: 2, juntados: 1, borrados: 0 }),
+            gmail: true,
         };
         let v = serde_json::to_value(&vista).unwrap();
-        assert_eq!(claves(&v), ["conectado", "conectando", "error", "primeraVez", "sincronizadoEn", "tieneCliente"]);
+        assert_eq!(claves(&v), ["conectado", "conectando", "error", "gmail", "primeraVez", "sincronizadoEn", "tieneCliente"]);
         assert_eq!(claves(&v["primeraVez"]), ["borrados", "juntados", "subidos", "traidos"]);
+    }
+
+    /// Gmail (src/lib/tipos.ts: AjustesGmail, VistaBorrador).
+    #[test]
+    fn contrato_de_gmail() {
+        let v = serde_json::to_value(crate::dominio::gmail::AjustesGmail::default()).unwrap();
+        assert_eq!(claves(&v), ["facu", "importantes"]);
+        let vista = crate::dominio::gmail::VistaBorrador { para: "a".into(), asunto: "b".into(), texto: "c".into() };
+        let turno = serde_json::to_value(Turno { respuesta: "¿Lo dejo?".into(), confirmacion: None, cambio: None, borrador: Some(vista) }).unwrap();
+        assert_eq!(claves(&turno), ["borrador", "cambio", "confirmacion", "respuesta"]);
+        assert_eq!(claves(&turno["borrador"]), ["asunto", "para", "texto"]);
     }
 
     #[test]
