@@ -28,7 +28,11 @@ pub const MUSICA: [&str; 1] = ["controlar_musica"];
 pub const SISTEMA: [&str; 2] = ["estado_compu", "cerrar_programa"];
 
 pub fn es_de_la_compu(nombre: &str) -> bool {
-    ABRIR.contains(&nombre) || ARCHIVOS.contains(&nombre) || MUSICA.contains(&nombre) || SISTEMA.contains(&nombre)
+    ABRIR.contains(&nombre)
+        || ARCHIVOS.contains(&nombre)
+        || MUSICA.contains(&nombre)
+        || SISTEMA.contains(&nombre)
+        || crate::spotify::herramientas::es_de_spotify(nombre)
 }
 
 /// Las definiciones nombradas. Las páginas guardadas van en la descripción
@@ -144,7 +148,9 @@ pub fn definiciones(nombres: &[&str], ajustes: &AjustesCompu) -> Vec<Value> {
             &[],
         ),
     ];
-    todas.into_iter().filter(|d| d["function"]["name"].as_str().is_some_and(|n| nombres.contains(&n))).collect()
+    // Las de Spotify (v0.8) van con las de la compu: respetan su interruptor.
+    let spotify = crate::spotify::herramientas::definiciones(nombres);
+    todas.into_iter().filter(|d| d["function"]["name"].as_str().is_some_and(|n| nombres.contains(&n))).chain(spotify).collect()
 }
 
 type Paso<T> = Result<T, String>;

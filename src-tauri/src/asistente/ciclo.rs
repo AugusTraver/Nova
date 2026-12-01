@@ -44,6 +44,15 @@ pub struct Asistente {
     pub red: Red,
     /// Gmail (v0.8).
     pub correo: Correo,
+    /// Spotify (v0.8).
+    pub spotify: crate::spotify::Spotify,
+}
+
+/// En los tests, un Spotify sin conectar (pausar y pasar van por las teclas).
+#[cfg(test)]
+fn spotify_de_prueba() -> crate::spotify::Spotify {
+    let api = crate::spotify::api::SpotifyDePrueba { falla: Some(crate::spotify::api::FallaSpotify::SinConectar), ..Default::default() };
+    crate::spotify::Spotify::nuevo(crate::spotify::Reproductor::Prueba(api))
 }
 
 /// En los tests, una compu que solo anota lo que le piden.
@@ -51,13 +60,13 @@ pub struct Asistente {
 impl Default for Asistente {
     fn default() -> Self {
         let (compu, _) = Compu::de_prueba(Vec::new(), std::env::temp_dir().join("nova-copias-de-prueba"));
-        Asistente::new(compu, Red::de_prueba(Ok(Vec::new())), Correo::Prueba(Default::default()))
+        Asistente::new(compu, Red::de_prueba(Ok(Vec::new())), Correo::Prueba(Default::default()), spotify_de_prueba())
     }
 }
 
 impl Asistente {
-    pub fn new(compu: Compu, red: Red, correo: Correo) -> Self {
-        Asistente { pendiente: Mutex::default(), compu, red, correo }
+    pub fn new(compu: Compu, red: Red, correo: Correo, spotify: crate::spotify::Spotify) -> Self {
+        Asistente { pendiente: Mutex::default(), compu, red, correo, spotify }
     }
 
     fn tomar_pendiente(&self) -> Option<AccionPendiente> {
@@ -154,6 +163,9 @@ pub async fn resolver_pendiente(db: &Db, estado: &Asistente, aceptar: bool, avis
         }
         (true, AccionPendiente::Borrador(b)) => mails::guardar_borrador(&estado.correo, b).await,
         (true, AccionPendiente::CerrarPrograma { exe, nombre, .. }) => compu::herramientas::cerrar(&estado.compu, db, exe, nombre),
+        (true, AccionPendiente::AbrirSpotify { reproducir, .. }) => {
+            crate::spotify::herramientas::abrir_y_poner(&estado.spotify, &estado.compu, reproducir.as_deref()).await
+        }
         (true, _) => {
             let (texto, cambios) = herramientas::ejecutar_pendiente(&mut db.conexion(), &accion)?;
             avisos.cambios(&cambios);
@@ -284,7 +296,11 @@ pub async fn responder_con<P: ProveedorIa>(
 
         for llamada in respuesta.llamadas {
             avisos.progreso(Progreso::Herramienta { nombre: llamada.nombre.clone() });
-            let salida = if compu::herramientas::es_de_la_compu(&llamada.nombre) {
+            let musica = crate::spotify::herramientas::MUSICA.contains(&llamada.nombre.as_str());
+            let salida = if musica {
+                let (s, c) = (&estado.spotify, &estado.compu);
+                crate::spotify::herramientas::ejecutar(s, c, db, &llamada.nombre, &llamada.argumentos, ahora).await
+            } else if compu::herramientas::es_de_la_compu(&llamada.nombre) {
                 compu::herramientas::ejecutar(&estado.compu, db, &llamada.nombre, &llamada.argumentos, ahora).await
             } else if mails::es_de_gmail(&llamada.nombre) {
                 mails::ejecutar(&estado.correo, db, &llamada.nombre, &llamada.argumentos, ahora).await
@@ -525,7 +541,7 @@ mod tests {
             ..Default::default()
         };
         let (compu, _) = Compu::de_prueba(Vec::new(), std::env::temp_dir().join("nova-copias-de-prueba"));
-        Asistente::new(compu, Red::de_prueba(Ok(Vec::new())), Correo::Prueba(gmail))
+        Asistente::new(compu, Red::de_prueba(Ok(Vec::new())), Correo::Prueba(gmail), spotify_de_prueba())
     }
 
     #[tokio::test]
@@ -587,7 +603,7 @@ mod tests {
             memoria_usada: 8 * 1_073_741_824,
             ..Default::default()
         };
-        let estado = Asistente::new(compu, Red::de_prueba(Ok(Vec::new())), Correo::Prueba(Default::default()));
+        let estado = Asistente::new(compu, Red::de_prueba(Ok(Vec::new())), Correo::Prueba(Default::default()), spotify_de_prueba());
         let avisos = Registro::default();
         let modelo = Guion::nuevo(vec![
             llama("estado_compu", json!({})),
@@ -623,7 +639,7 @@ mod tests {
 
     fn con_buscador(resultado: Result<Vec<crate::dominio::busqueda::ResultadoWeb>, crate::busqueda::tavily::SinBusqueda>) -> (Asistente, crate::compu::prueba::ManosDePrueba) {
         let (compu, manos) = Compu::de_prueba(Vec::new(), std::env::temp_dir().join("nova-copias-de-prueba"));
-        (Asistente::new(compu, Red::de_prueba(resultado), Correo::Prueba(Default::default())), manos)
+        (Asistente::new(compu, Red::de_prueba(resultado), Correo::Prueba(Default::default()), spotify_de_prueba()), manos)
     }
 
     #[tokio::test]
@@ -859,7 +875,7 @@ mod tests {
             destino: "Visual Studio Code.lnk".into(),
         }];
         let (compu, manos) = Compu::de_prueba(programas, prueba.ruta("copias"));
-        let estado = Asistente::new(compu, Red::real(), Correo::Prueba(Default::default()));
+        let estado = Asistente::new(compu, Red::real(), Correo::Prueba(Default::default()), spotify_de_prueba());
         let cliente = crate::asistente::proveedor::AjustesIa::default()
             .cliente_de(crate::asistente::proveedor::TipoProveedor::Groq, crate::llavero::leer("groq-api-key").unwrap())
             .unwrap();
@@ -893,7 +909,7 @@ mod tests {
     async fn tokens_con_busqueda() {
         let db = base_con_analisis();
         let (compu, manos) = Compu::de_prueba(Vec::new(), std::env::temp_dir().join("nova-copias-de-prueba"));
-        let estado = Asistente::new(compu, Red::real(), Correo::Prueba(Default::default()));
+        let estado = Asistente::new(compu, Red::real(), Correo::Prueba(Default::default()), spotify_de_prueba());
         let cliente = crate::asistente::proveedor::AjustesIa::default()
             .cliente_de(crate::asistente::proveedor::TipoProveedor::Groq, crate::llavero::leer("groq-api-key").unwrap())
             .unwrap();

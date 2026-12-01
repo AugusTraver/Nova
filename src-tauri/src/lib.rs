@@ -17,6 +17,7 @@ mod llavero;
 mod notificaciones;
 mod noticias;
 mod repos;
+mod spotify;
 mod ventana;
 mod voz;
 
@@ -102,6 +103,11 @@ pub fn run() {
             comandos::pausar_escucha,
             comandos::reanudar_escucha,
             comandos::pausa_por_ajustes,
+            comandos::obtener_spotify,
+            comandos::guardar_cliente_spotify,
+            comandos::conectar_spotify,
+            comandos::cancelar_conexion_spotify,
+            comandos::desconectar_spotify,
             comandos::obtener_ajustes_gmail,
             comandos::guardar_ajustes_gmail,
             comandos::esperar_respuesta,
@@ -132,7 +138,8 @@ pub fn run() {
             let google = google::Google::nuevo()?;
             let correo = google::gmail::Correo::Real(google::gmail::ClienteGmail::nuevo(google.api.sesion()));
             app.manage(google);
-            app.manage(Asistente::new(compu::Compu::real(copias), busqueda::Red::real(), correo));
+            let spotify = spotify::Spotify::nuevo(spotify::Reproductor::Real(spotify::api::ClienteSpotify::nuevo()?));
+            app.manage(Asistente::new(compu::Compu::real(copias), busqueda::Red::real(), correo, spotify));
             app.manage(fondo::Fondo::default());
             fondo::arrancar(app.handle());
             // Los programas y modelos de voz van en la carpeta local (no la

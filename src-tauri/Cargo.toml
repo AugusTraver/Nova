@@ -94,6 +94,9 @@ strip = true
 windows-native-keyring-store = "1"
 # Avisos de Windows que abren el panel al tocarlos (v0.6).
 tauri-winrt-notification = "0.7"
+# "¿Qué suena?" con los controles de medios de Windows (v0.8). Es la misma
+# versión que ya trae tauri-winrt-notification: no se baja otra.
+windows = { version = "0.61", features = ["Media_Control", "Foundation"] }
 # Saber si la sesión está bloqueada o la compu va a batería (pausar "Oye Nova").
 # v0.7.1: carpetas conocidas, abrir cosas y la Papelera (Shell), CoTaskMemFree
 # (Com) y las teclas de medios (KeyboardAndMouse).

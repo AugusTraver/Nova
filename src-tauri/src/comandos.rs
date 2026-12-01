@@ -397,6 +397,107 @@ fn vista_google(db: &Db, google: &Google) -> Resultado<VistaGoogle> {
     })
 }
 
+// ---------- Spotify (v0.8) ----------
+
+/// Lo que ve Ajustes de Spotify. El ID del cliente y el permiso nunca salen del llavero.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VistaSpotify {
+    pub tiene_cliente: bool,
+    pub conectado: bool,
+    pub conectando: bool,
+    /// La dirección que hay que registrar en el panel de desarrolladores.
+    pub redireccion: String,
+}
+
+fn vista_spotify(asistente: &Asistente) -> Resultado<VistaSpotify> {
+    Ok(VistaSpotify {
+        tiene_cliente: llavero::leer(crate::spotify::oauth::CUENTA_CLIENTE_ID)?.is_some(),
+        conectado: crate::spotify::conectado(),
+        conectando: asistente.spotify.conectando(),
+        redireccion: crate::spotify::oauth::REDIRECCION.into(),
+    })
+}
+
+#[tauri::command]
+pub fn obtener_spotify(asistente: State<'_, Asistente>) -> Resultado<VistaSpotify> {
+    vista_spotify(&asistente)
+}
+
+/// El ID del cliente de la app de Spotify, al llavero. Vacío = borrarlo.
+/// Cambiarlo borra el permiso viejo (era de otra app).
+#[tauri::command]
+pub fn guardar_cliente_spotify(asistente: State<'_, Asistente>, id: String) -> Resultado<VistaSpotify> {
+    let id = id.trim();
+    let anterior = llavero::leer(crate::spotify::oauth::CUENTA_CLIENTE_ID)?;
+    if id.is_empty() {
+        llavero::borrar(crate::spotify::oauth::CUENTA_CLIENTE_ID)?;
+        llavero::borrar(crate::spotify::oauth::CUENTA_PERMISO)?;
+    } else {
+        crate::dominio::musica::validar_cliente_id(id).map_err(Error::Validacion)?;
+        if anterior.as_deref().is_some_and(|a| a != id) {
+            llavero::borrar(crate::spotify::oauth::CUENTA_PERMISO)?;
+        }
+        llavero::guardar(crate::spotify::oauth::CUENTA_CLIENTE_ID, id)?;
+    }
+    if let Some(c) = asistente.spotify.cliente() {
+        c.olvidar_acceso();
+    }
+    vista_spotify(&asistente)
+}
+
+/// Abre el navegador para que aceptes y espera la vuelta (hasta 5 minutos).
+#[tauri::command]
+pub async fn conectar_spotify(app: AppHandle) -> Resultado<VistaSpotify> {
+    let cliente_id = llavero::leer(crate::spotify::oauth::CUENTA_CLIENTE_ID)?
+        .ok_or_else(|| Error::Validacion("Primero cargá el ID del cliente de Spotify.".into()))?;
+    if !app.state::<Asistente>().spotify.empezar_conexion() {
+        return invalido("Ya hay una conexión en curso: terminala en el navegador.");
+    }
+    let resultado = conectar_con_spotify(&app, &cliente_id).await;
+    let asistente = app.state::<Asistente>();
+    asistente.spotify.terminar_conexion();
+    resultado?;
+    vista_spotify(&asistente)
+}
+
+async fn conectar_con_spotify(app: &AppHandle, cliente_id: &str) -> Resultado<()> {
+    let intento = crate::spotify::oauth::Intento::nuevo(cliente_id)?;
+    compu::sistema::abrir(std::ffi::OsStr::new(&intento.direccion), None).map_err(Error::Sistema)?;
+    let app_hilo = app.clone();
+    let (intento, codigo) = tauri::async_runtime::spawn_blocking(move || {
+        let asistente = app_hilo.state::<Asistente>();
+        let codigo = intento.esperar_codigo(&|| asistente.spotify.cancelado());
+        (intento, codigo)
+    })
+    .await
+    .map_err(|e| Error::Sistema(format!("Se cortó la espera de Spotify: {e}")))?;
+    let codigo = codigo?;
+    let asistente = app.state::<Asistente>();
+    let cliente = asistente.spotify.cliente().ok_or_else(|| Error::Sistema("No hay cliente de Spotify.".into()))?;
+    let tokens = crate::spotify::oauth::cambiar_codigo(cliente.http(), cliente_id, &codigo, &intento.verificador).await?;
+    let permiso = tokens.refresh_token.ok_or_else(|| Error::Validacion("Spotify no mandó un permiso duradero. Probá de nuevo.".into()))?;
+    llavero::guardar(crate::spotify::oauth::CUENTA_PERMISO, &permiso)?;
+    cliente.recordar_acceso(tokens.access_token, tokens.expires_in);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn cancelar_conexion_spotify(asistente: State<'_, Asistente>) {
+    asistente.spotify.cancelar_conexion();
+}
+
+/// Borra el permiso del llavero. Spotify no tiene cómo revocarlo desde una
+/// app: si querés, se saca en spotify.com/account/apps.
+#[tauri::command]
+pub fn desconectar_spotify(asistente: State<'_, Asistente>) -> Resultado<VistaSpotify> {
+    llavero::borrar(crate::spotify::oauth::CUENTA_PERMISO)?;
+    if let Some(c) = asistente.spotify.cliente() {
+        c.olvidar_acceso();
+    }
+    vista_spotify(&asistente)
+}
+
 // ---------- Gmail (v0.8) ----------
 
 #[tauri::command]
@@ -1260,6 +1361,13 @@ mod tests {
         let v = serde_json::to_value(&vista).unwrap();
         assert_eq!(claves(&v), ["conectado", "conectando", "error", "gmail", "primeraVez", "sincronizadoEn", "tieneCliente"]);
         assert_eq!(claves(&v["primeraVez"]), ["borrados", "juntados", "subidos", "traidos"]);
+    }
+
+    /// Spotify (src/lib/tipos.ts: VistaSpotify).
+    #[test]
+    fn contrato_de_spotify() {
+        let v = serde_json::to_value(VistaSpotify { tiene_cliente: true, conectado: false, conectando: false, redireccion: "x".into() }).unwrap();
+        assert_eq!(claves(&v), ["conectado", "conectando", "redireccion", "tieneCliente"]);
     }
 
     /// Gmail (src/lib/tipos.ts: AjustesGmail, VistaBorrador).

@@ -12,6 +12,7 @@
 pub mod archivos;
 pub mod estado;
 pub mod herramientas;
+pub mod medios;
 pub mod programas;
 pub mod sistema;
 pub mod youtube;
@@ -115,6 +116,8 @@ pub trait Manos: Send + Sync {
     fn medir(&self) -> Result<crate::dominio::estado_compu::Medicion, String>;
     /// Cierra esos procesos como con la X. `true` si se cerraron.
     fn cerrar(&self, pids: &[u32]) -> Result<bool, String>;
+    /// Lo que suena según los controles de medios de Windows (v0.8).
+    fn que_suena(&self) -> Result<Option<crate::dominio::musica::Sonando>, String>;
 }
 
 pub struct ManosReales;
@@ -134,6 +137,10 @@ impl Manos for ManosReales {
 
     fn cerrar(&self, pids: &[u32]) -> Result<bool, String> {
         estado::cerrar(pids)
+    }
+
+    fn que_suena(&self) -> Result<Option<crate::dominio::musica::Sonando>, String> {
+        medios::que_suena()
     }
 }
 
@@ -180,7 +187,12 @@ pub mod prueba {
     /// Anota lo que se le pide en vez de hacerlo. El segundo campo es la
     /// "compu" que devuelve `medir`.
     #[derive(Clone, Default)]
-    pub struct ManosDePrueba(pub Arc<Mutex<Vec<String>>>, pub Arc<Mutex<crate::dominio::estado_compu::Medicion>>);
+    pub struct ManosDePrueba(
+        pub Arc<Mutex<Vec<String>>>,
+        pub Arc<Mutex<crate::dominio::estado_compu::Medicion>>,
+        /// Lo que "suena" en Windows.
+        pub Arc<Mutex<Option<crate::dominio::musica::Sonando>>>,
+    );
 
     impl Manos for ManosDePrueba {
         fn abrir(&self, objetivo: &OsStr, argumento: Option<&Path>) -> Result<(), String> {
@@ -201,6 +213,10 @@ pub mod prueba {
         fn cerrar(&self, pids: &[u32]) -> Result<bool, String> {
             self.0.lock().unwrap().push(format!("cerrar {pids:?}"));
             Ok(true)
+        }
+
+        fn que_suena(&self) -> Result<Option<crate::dominio::musica::Sonando>, String> {
+            Ok(self.2.lock().unwrap().clone())
         }
     }
 

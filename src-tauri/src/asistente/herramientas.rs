@@ -49,6 +49,8 @@ pub enum AccionPendiente {
     Borrador(Box<crate::dominio::gmail::Borrador>),
     /// Cerrar un programa como con la X (v0.8).
     CerrarPrograma { exe: String, nombre: String, pregunta: String },
+    /// No hay Spotify abierto: abrirlo y poner lo que se encontró (v0.8).
+    AbrirSpotify { reproducir: Option<Box<crate::dominio::musica::Reproducible>>, pregunta: String },
 }
 
 impl AccionPendiente {
@@ -59,6 +61,7 @@ impl AccionPendiente {
             AccionPendiente::AbrirBusqueda { pregunta, .. } => pregunta,
             AccionPendiente::Borrador(b) => &b.pregunta,
             AccionPendiente::CerrarPrograma { pregunta, .. } => pregunta,
+            AccionPendiente::AbrirSpotify { pregunta, .. } => pregunta,
         }
     }
 
@@ -104,6 +107,9 @@ impl AccionPendiente {
             AccionPendiente::AbrirBusqueda { consulta, .. } => format!(
                 "Aviso: no abriste la búsqueda de «{consulta}» en el navegador porque el usuario dijo otra cosa."
             ),
+            AccionPendiente::AbrirSpotify { .. } => {
+                "Aviso: no abriste Spotify porque el usuario dijo otra cosa.".into()
+            }
             AccionPendiente::CerrarPrograma { nombre, .. } => format!(
                 "Aviso: no cerraste {nombre} porque el usuario dijo otra cosa. Sigue abierto."
             ),

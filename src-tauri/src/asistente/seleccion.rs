@@ -25,7 +25,8 @@
 use std::path::Path;
 
 use crate::busqueda::herramientas::{BUSCAR, FORMACION};
-use crate::compu::herramientas::{ABRIR, ARCHIVOS, MUSICA, SISTEMA};
+use crate::compu::herramientas::{ABRIR, ARCHIVOS, SISTEMA};
+use crate::spotify::herramientas::MUSICA;
 use crate::google::mails::TODAS as GMAIL;
 use crate::dominio::compu::se_puede_abrir_con_programa;
 use crate::dominio::lenguaje::normalizar;
@@ -132,6 +133,8 @@ impl Tema {
             ],
             Tema::Musica => &[
                 "pausa*", "musica", "tema", "cancion*", "volumen", "silenci*", "mute", "play", "despausa*",
+                // v0.8: Spotify.
+                "playlist*", "sonando", "suena", "escuchar", "para estudiar", "para concentrarme", "lofi", "lo fi",
             ],
             Tema::Temporizador => &["avisame", "avisar*", "temporizador*", "timer", "alarma*", "minuto*", "despertame"],
             Tema::Internet => &[
@@ -241,6 +244,11 @@ fn temas(texto: &str) -> Vec<Tema> {
     // Una débil de la compu ("subí", "siguiente") solo cuenta si ya hay otra
     // de la compu; una débil de los otros temas, solo si no la hay.
     let mut debiles: Vec<Tema> = debiles.filter(|t| t.es_de_la_compu() == de_la_compu).collect();
+    // "Poné algo para estudiar" es música, no un video (salvo que lo diga).
+    let de_video = Tema::coincide(&["video*", "youtube", "pagina*", "programa*", "app", "google*", "abri", "abrime", "abrir"], &palabras, &frase);
+    if fuertes.contains(&Tema::Musica) && !de_video {
+        fuertes.retain(|t| *t != Tema::Compu);
+    }
     // "Cerrá Chrome" no es abrir Chrome: sin "abrí" no van las de abrir.
     let abre = Tema::coincide(&["abri", "abrime", "abrir", "abre", "pone", "poneme", "pon", "reproduc*", "busca*"], &palabras, &frase);
     if fuertes.contains(&Tema::Rendimiento) && !abre {
@@ -460,6 +468,16 @@ mod tests {
     }
 
     // ---------- v0.8 ----------
+
+    #[test]
+    fn la_musica_va_por_spotify() {
+        for pedido in ["Poné algo para estudiar", "¿qué está sonando?", "pasá de tema", "pausá", "poneme una playlist de rock"] {
+            let h = elegidas(pedido);
+            assert_eq!(h, MUSICA, "{pedido}");
+        }
+        // Un video sigue siendo un video.
+        assert!(elegidas("poneme un video de Riquelme").contains(&"poner_video"));
+    }
 
     #[test]
     fn la_compu_lenta_y_cerrar_programas() {

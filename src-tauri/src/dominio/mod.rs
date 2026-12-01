@@ -11,6 +11,7 @@ pub mod gmail;
 pub mod google;
 pub mod lenguaje;
 pub mod momento;
+pub mod musica;
 pub mod noticias;
 pub mod perfil;
 pub mod recurrencia;
