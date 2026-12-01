@@ -154,10 +154,10 @@ Acá Nova solo **abre** cosas: no lee la página ni contesta con lo que dice. Es
 **Objetivo:** que Ajustes se pueda recorrer fácil y que Nova esté al tanto de más cosas (mail, la compu, la música) y avise sin que le pregunten.
 - **Ajustes con pestañas** (como las de Fortnite): General, Asistente, Voz, Conexiones, Compu, Avisos y Datos. Cada pestaña muestra solo lo suyo, con la estética "Atmósfera".
 - **No escucha mientras Ajustes está abierto:** el micrófono y "Oye Nova" se pausan y vuelven al cerrarlo.
-- **Gmail** (con la misma conexión de Google que Calendar): "¿me llegó algo de la facu?", "¿qué mails importantes tengo?", los mails nuevos en el resumen del día. Contestar o escribir un mail lo prepara Nova y se manda solo si lo confirmo con un botón.
+- **Gmail** (con la misma conexión de Google que Calendar): "¿me llegó algo de la facu?", "¿qué mails importantes tengo?", los mails nuevos en el resumen del día. Contestar o escribir un mail: Nova lo deja en Borradores de Gmail y lo mando yo desde Gmail (nunca manda nada).
 - **Nova habla sola:** además de contestar, avisa por su cuenta lo que importa ("te llegó un mail del profe de Análisis", "en una hora tenés el parcial", "¡gol de Boca!"), en voz alta si estoy en la compu. Respeta "no molestar" y se puede apagar en Ajustes.
-- **Estado de la compu:** "¿por qué está lenta la compu?" dice qué programa consume más y ofrece cerrarlo (con confirmación); también el espacio en disco y la batería.
-- **Spotify:** "poné algo para estudiar", "¿qué está sonando?", "pasá de tema". Pausar, pasar y saber qué suena andan sin cuenta (los controles de Windows); elegir qué poner usa la API de Spotify, que pide Premium.
+- **Estado de la compu:** "¿por qué está lenta la compu?" dice qué programa consume más y ofrece cerrarlo (con confirmación); también el espacio en disco y la batería. Con la librería `sysinfo`.
+- **Spotify:** "poné algo para estudiar", "¿qué está sonando?", "pasá de tema". Con la API de Spotify y mi cuenta Premium (conectar y desconectar desde Ajustes, el permiso en el llavero). Pausar, pasar y saber qué suena andan también sin internet de Spotify, con los controles de Windows.
 - WhatsApp queda afuera por ahora (no tiene API oficial para cuentas personales).
 
 **Terminado cuando:** abro Ajustes y está por pestañas sin que Nova me escuche, le pregunto por voz si me llegó algo de la facu y me contesta con mis mails, me avisa sola de un mail importante, me dice qué programa está frenando la compu y pone música en Spotify.
