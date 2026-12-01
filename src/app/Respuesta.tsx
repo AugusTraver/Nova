@@ -1,9 +1,11 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { pistaDeVoz } from "../lib/voz";
 import { useAsistente } from "../store/asistente";
+import { usePanel } from "../store/panel";
 import { useVoz } from "../store/voz";
 import { textoDelSi } from "../lib/asistente";
 import { AntesYDespues } from "./AntesYDespues";
+import { Borrador } from "./Borrador";
 
 /**
  * Debajo de la esfera (SPEC 3.2): lo que pediste, qué está haciendo Nova y su
@@ -21,12 +23,14 @@ export function Respuesta() {
   const confirmacion = useAsistente((s) => s.confirmacion);
   const confirmar = useAsistente((s) => s.confirmar);
   const cambio = useAsistente((s) => s.cambio);
+  const borrador = useAsistente((s) => s.borrador);
   const reducido = useReducedMotion();
 
   // Si espera un "sí", se muestra la pregunta exacta que armó Rust (con el
   // título y la fecha reales), no la versión del modelo.
   const texto = confirmacion ?? respuesta;
   const voz = useVoz((s) => s.estado);
+  const enAjustes = usePanel((s) => s.edicion === "ajustes");
   const parcial = useVoz((s) => s.parcial);
   const errorDeVoz = useVoz((s) => (s.estado === "error" ? s.mensaje : null));
   // Mientras hablás, lo que vas diciendo ocupa el lugar del pedido.
@@ -36,13 +40,13 @@ export function Respuesta() {
     : pedido && confirmacion === null
       ? `«${pedido}»`
       : paso === null && texto === null && error === null
-        ? (errorDeVoz ?? pistaDeVoz(voz) ?? "")
+        ? (errorDeVoz ?? pistaDeVoz(voz, enAjustes) ?? "")
         : "";
   // Una sola "vista" a la vez; la clave hace que se crucen con un fundido.
   const clave = paso !== null ? "paso" : error !== null ? "error" : texto !== null ? `r:${texto}` : "nada";
   // Con un cambio de archivo, la zona crece para el antes y después (y la
   // barra de texto baja un poco mientras tanto).
-  const conCambio = paso === null && error === null && confirmacion !== null && cambio !== null;
+  const conCambio = paso === null && error === null && confirmacion !== null && (cambio !== null || borrador !== null);
   const aparecer = reducido
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
     : {
@@ -80,7 +84,8 @@ export function Respuesta() {
                 {texto}
               </p>
             )}
-            {conCambio && <AntesYDespues vista={cambio} />}
+            {conCambio && cambio !== null && <AntesYDespues vista={cambio} />}
+            {conCambio && cambio === null && borrador !== null && <Borrador vista={borrador} />}
           </motion.div>
         </AnimatePresence>
       </div>

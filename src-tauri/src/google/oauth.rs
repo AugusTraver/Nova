@@ -28,6 +28,18 @@ pub const CUENTA_PERMISO: &str = "google_permiso";
 /// Solo los eventos de los calendarios que son tuyos (ni compartidos ni la
 /// configuración de la cuenta).
 pub const ALCANCE: &str = "https://www.googleapis.com/auth/calendar.events.owned";
+/// Gmail (v0.8): leer los mails y crear borradores. `gmail.compose` también
+/// dejaría mandar, pero Nova nunca llama a esa parte de la API.
+pub const ALCANCE_GMAIL_LEER: &str = "https://www.googleapis.com/auth/gmail.readonly";
+pub const ALCANCE_GMAIL_BORRADORES: &str = "https://www.googleapis.com/auth/gmail.compose";
+const ALCANCES: [&str; 3] = [ALCANCE, ALCANCE_GMAIL_LEER, ALCANCE_GMAIL_BORRADORES];
+
+/// ¿Los permisos que diste incluyen Gmail? Google deja destildar cada uno
+/// al aceptar, así que se mira lo que devolvió de verdad.
+pub fn incluye_gmail(alcances: &str) -> bool {
+    let dados: Vec<&str> = alcances.split_whitespace().collect();
+    dados.contains(&ALCANCE_GMAIL_LEER) && dados.contains(&ALCANCE_GMAIL_BORRADORES)
+}
 
 const URL_AUTORIZAR: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const URL_TOKEN: &str = "https://oauth2.googleapis.com/token";
@@ -90,7 +102,7 @@ pub fn direccion_autorizar(cliente_id: &str, redireccion: &str, desafio: &str, e
         .append_pair("client_id", cliente_id)
         .append_pair("redirect_uri", redireccion)
         .append_pair("response_type", "code")
-        .append_pair("scope", ALCANCE)
+        .append_pair("scope", &ALCANCES.join(" "))
         .append_pair("code_challenge", desafio)
         .append_pair("code_challenge_method", "S256")
         .append_pair("state", estado)
@@ -110,14 +122,15 @@ pub enum Vuelta {
     Otra,
 }
 
-pub fn leer_vuelta(primera_linea: &str, estado: &str) -> Vuelta {
+/// `camino`: dónde vuelve ("/" para Google, "/callback" para Spotify).
+pub fn leer_vuelta(primera_linea: &str, estado: &str, camino_esperado: &str) -> Vuelta {
     let Some(ruta) = primera_linea.strip_prefix("GET ").and_then(|r| r.split_whitespace().next()) else {
         return Vuelta::Otra;
     };
     let Some((camino, consulta)) = ruta.split_once('?') else {
         return Vuelta::Otra;
     };
-    if camino != "/" {
+    if camino != camino_esperado {
         return Vuelta::Otra;
     }
     let pares: Vec<(String, String)> = url::form_urlencoded::parse(consulta.as_bytes()).into_owned().collect();
@@ -159,40 +172,64 @@ impl Intento {
     /// Espera a que Google vuelva con el código. Bloquea el hilo: se llama
     /// con `spawn_blocking` (un hilo aparte para cosas que esperan).
     pub fn esperar_codigo(&self, cancelado: &dyn Fn() -> bool) -> Resultado<String> {
-        self.escucha.set_nonblocking(true).map_err(|e| Error::Sistema(e.to_string()))?;
+        let vuelta = VueltaLocal { servicio: "Google", camino: "/", que_puede: "tu Google Calendar y tu Gmail" };
+        vuelta.esperar(&self.escucha, &self.estado, cancelado)
+    }
+
+    pub fn verificador(&self) -> &str {
+        &self.verificador
+    }
+}
+
+/// La espera de la vuelta en un puerto de esta compu, común a Google y a
+/// Spotify (v0.8). Solo acepta pedidos de la misma compu.
+pub struct VueltaLocal<'a> {
+    /// "Google", "Spotify": para los mensajes.
+    pub servicio: &'a str,
+    /// Dónde vuelve ("/" o "/callback").
+    pub camino: &'a str,
+    /// Lo que dice la página al terminar: "Nova ya puede usar {que_puede}".
+    pub que_puede: &'a str,
+}
+
+impl VueltaLocal<'_> {
+    pub fn esperar(&self, escucha: &TcpListener, estado: &str, cancelado: &dyn Fn() -> bool) -> Resultado<String> {
+        let servicio = self.servicio;
+        escucha.set_nonblocking(true).map_err(|e| Error::Sistema(e.to_string()))?;
         let limite = Instant::now() + ESPERA_MAXIMA;
         while Instant::now() < limite {
             if cancelado() {
-                return Err(Error::Validacion("Se canceló la conexión con Google.".into()));
+                return Err(Error::Validacion(format!("Se canceló la conexión con {servicio}.")));
             }
-            match self.escucha.accept() {
+            match escucha.accept() {
                 Ok((conexion, origen)) if origen.ip().is_loopback() => {
-                    if let Some(resultado) = self.atender(conexion) {
+                    if let Some(resultado) = self.atender(conexion, estado) {
                         return resultado;
                     }
                 }
                 Ok(_) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(150)),
-                Err(e) => return Err(Error::Sistema(format!("Falló la vuelta de Google: {e}"))),
+                Err(e) => return Err(Error::Sistema(format!("Falló la vuelta de {servicio}: {e}"))),
             }
         }
-        Err(Error::Validacion("Pasaron 5 minutos sin respuesta de Google. Probá conectar de nuevo.".into()))
+        Err(Error::Validacion(format!("Pasaron 5 minutos sin respuesta de {servicio}. Probá conectar de nuevo.")))
     }
 
     /// Lee un pedido del navegador y le contesta con una página corta.
-    fn atender(&self, mut conexion: TcpStream) -> Option<Resultado<String>> {
+    fn atender(&self, mut conexion: TcpStream, estado: &str) -> Option<Resultado<String>> {
         let _ = conexion.set_nonblocking(false);
         let _ = conexion.set_read_timeout(Some(Duration::from_secs(5)));
         let mut buffer = [0u8; 4096];
         let leidos = conexion.read(&mut buffer).ok()?;
         let pedido = String::from_utf8_lossy(&buffer[..leidos]);
-        let vuelta = leer_vuelta(pedido.lines().next().unwrap_or_default(), &self.estado);
+        let vuelta = leer_vuelta(pedido.lines().next().unwrap_or_default(), estado, self.camino);
+        let listo = format!("Nova ya puede usar {}. Podés cerrar esta pestaña y volver.", self.que_puede);
         let (titulo, texto, resultado) = match vuelta {
-            Vuelta::Codigo(codigo) => ("Listo", "Nova ya puede usar tu Google Calendar. Podés cerrar esta pestaña y volver.", Some(Ok(codigo))),
+            Vuelta::Codigo(codigo) => ("Listo", listo.as_str(), Some(Ok(codigo))),
             Vuelta::Rechazo(_) => (
                 "No se conectó",
                 "No le diste permiso a Nova. Si fue sin querer, probá de nuevo desde Ajustes.",
-                Some(Err(Error::Validacion("No le diste permiso a Nova en Google.".into()))),
+                Some(Err(Error::Validacion(format!("No le diste permiso a Nova en {}.", self.servicio)))),
             ),
             Vuelta::Otra => ("Nova", "", None),
         };
@@ -209,10 +246,6 @@ impl Intento {
         let _ = conexion.write_all(respuesta.as_bytes());
         resultado
     }
-
-    pub fn verificador(&self) -> &str {
-        &self.verificador
-    }
 }
 
 // ---------- Hablar con Google ----------
@@ -224,6 +257,9 @@ pub struct Tokens {
     pub expires_in: u64,
     #[serde(default)]
     pub refresh_token: Option<String>,
+    /// Los permisos que diste de verdad, separados por espacios.
+    #[serde(default)]
+    pub scope: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -334,19 +370,31 @@ mod tests {
         let d = direccion_autorizar("123.apps.googleusercontent.com", "http://127.0.0.1:5555/", "abc", "xyz");
         assert!(d.starts_with("https://accounts.google.com/o/oauth2/v2/auth?client_id=123.apps.googleusercontent.com&"));
         assert!(d.contains("redirect_uri=http%3A%2F%2F127.0.0.1%3A5555%2F"));
-        assert!(d.contains("scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar.events.owned"));
+        assert!(d.contains("scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar.events.owned+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgmail.readonly+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgmail.compose"));
         assert!(d.contains("code_challenge_method=S256"));
         assert!(d.contains("access_type=offline"));
     }
 
     #[test]
+    fn sabe_si_le_diste_gmail() {
+        let todos = ALCANCES.join(" ");
+        assert!(incluye_gmail(&todos));
+        assert!(!incluye_gmail(ALCANCE));
+        // Destildaste "crear borradores" al aceptar.
+        assert!(!incluye_gmail(&format!("{ALCANCE} {ALCANCE_GMAIL_LEER}")));
+    }
+
+    #[test]
     fn lee_la_vuelta_de_google() {
-        assert_eq!(leer_vuelta("GET /?state=xyz&code=4%2F0Ab HTTP/1.1", "xyz"), Vuelta::Codigo("4/0Ab".into()));
-        assert_eq!(leer_vuelta("GET /?error=access_denied&state=xyz HTTP/1.1", "xyz"), Vuelta::Rechazo("access_denied".into()));
+        assert_eq!(leer_vuelta("GET /?state=xyz&code=4%2F0Ab HTTP/1.1", "xyz", "/"), Vuelta::Codigo("4/0Ab".into()));
+        assert_eq!(leer_vuelta("GET /?error=access_denied&state=xyz HTTP/1.1", "xyz", "/"), Vuelta::Rechazo("access_denied".into()));
         // Otro `state`: puede ser un pedido viejo o de otro lado.
-        assert_eq!(leer_vuelta("GET /?state=otro&code=abc HTTP/1.1", "xyz"), Vuelta::Otra);
-        assert_eq!(leer_vuelta("GET /favicon.ico HTTP/1.1", "xyz"), Vuelta::Otra);
-        assert_eq!(leer_vuelta("POST /?state=xyz&code=abc HTTP/1.1", "xyz"), Vuelta::Otra);
+        assert_eq!(leer_vuelta("GET /?state=otro&code=abc HTTP/1.1", "xyz", "/"), Vuelta::Otra);
+        assert_eq!(leer_vuelta("GET /favicon.ico HTTP/1.1", "xyz", "/"), Vuelta::Otra);
+        assert_eq!(leer_vuelta("POST /?state=xyz&code=abc HTTP/1.1", "xyz", "/"), Vuelta::Otra);
+        // Spotify vuelve a /callback: lo de la raíz no cuenta.
+        assert_eq!(leer_vuelta("GET /callback?code=c&state=xyz HTTP/1.1", "xyz", "/callback"), Vuelta::Codigo("c".into()));
+        assert_eq!(leer_vuelta("GET /?code=c&state=xyz HTTP/1.1", "xyz", "/callback"), Vuelta::Otra);
     }
 
     #[test]

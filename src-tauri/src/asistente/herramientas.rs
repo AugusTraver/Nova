@@ -45,6 +45,12 @@ pub enum AccionPendiente {
     Archivo(Box<crate::compu::archivos::Cambio>),
     /// No se encontró en internet: abrir la búsqueda en el navegador (v0.7.4).
     AbrirBusqueda { consulta: String, pregunta: String },
+    /// Dejar un borrador en Gmail (v0.8). Nunca se manda.
+    Borrador(Box<crate::dominio::gmail::Borrador>),
+    /// Cerrar un programa como con la X (v0.8).
+    CerrarPrograma { exe: String, nombre: String, pregunta: String },
+    /// No hay Spotify abierto: abrirlo y poner lo que se encontró (v0.8).
+    AbrirSpotify { reproducir: Option<Box<crate::dominio::musica::Reproducible>>, pregunta: String },
 }
 
 impl AccionPendiente {
@@ -53,6 +59,17 @@ impl AccionPendiente {
             AccionPendiente::BorrarEvento { pregunta, .. } => pregunta,
             AccionPendiente::Archivo(cambio) => &cambio.pregunta,
             AccionPendiente::AbrirBusqueda { pregunta, .. } => pregunta,
+            AccionPendiente::Borrador(b) => &b.pregunta,
+            AccionPendiente::CerrarPrograma { pregunta, .. } => pregunta,
+            AccionPendiente::AbrirSpotify { pregunta, .. } => pregunta,
+        }
+    }
+
+    /// El borrador, si es uno de Gmail (para mostrarlo antes del "sí").
+    pub fn borrador(&self) -> Option<crate::dominio::gmail::VistaBorrador> {
+        match self {
+            AccionPendiente::Borrador(b) => Some(b.vista()),
+            _ => None,
         }
     }
 
@@ -60,7 +77,7 @@ impl AccionPendiente {
     pub fn vista(&self) -> Option<&crate::compu::archivos::VistaCambio> {
         match self {
             AccionPendiente::Archivo(cambio) => Some(&cambio.vista),
-            AccionPendiente::BorrarEvento { .. } | AccionPendiente::AbrirBusqueda { .. } => None,
+            _ => None,
         }
     }
 
@@ -71,7 +88,7 @@ impl AccionPendiente {
             AccionPendiente::BorrarEvento { titulo, .. } => {
                 interpretar_confirmacion(texto).or_else(|| vuelve_a_pedir_borrar(texto, titulo).then_some(true))
             }
-            AccionPendiente::Archivo(_) | AccionPendiente::AbrirBusqueda { .. } => interpretar_confirmacion(texto),
+            _ => interpretar_confirmacion(texto),
         }
     }
 
@@ -89,6 +106,17 @@ impl AccionPendiente {
             ),
             AccionPendiente::AbrirBusqueda { consulta, .. } => format!(
                 "Aviso: no abriste la búsqueda de «{consulta}» en el navegador porque el usuario dijo otra cosa."
+            ),
+            AccionPendiente::AbrirSpotify { .. } => {
+                "Aviso: no abriste Spotify porque el usuario dijo otra cosa.".into()
+            }
+            AccionPendiente::CerrarPrograma { nombre, .. } => format!(
+                "Aviso: no cerraste {nombre} porque el usuario dijo otra cosa. Sigue abierto."
+            ),
+            AccionPendiente::Borrador(b) => format!(
+                "Aviso: el borrador para {} que esperaba confirmación quedó cancelado porque el usuario dijo otra cosa. \
+                 NO está guardado. Si lo quiere, llamá de nuevo a crear_borrador.",
+                b.para_nombre
             ),
         }
     }
@@ -750,10 +778,9 @@ pub fn ejecutar_pendiente(conexion: &mut Connection, accion: &AccionPendiente) -
             eventos::borrar(conexion, *id, &Ahora::del_sistema())?;
             Ok((format!("Listo, borré «{}».", evento.titulo), vec![Fuente::Agenda, Fuente::Responsabilidades]))
         }
-        // Los de archivos los hace `compu::herramientas::aplicar` (ver ciclo.rs).
-        AccionPendiente::Archivo(_) | AccionPendiente::AbrirBusqueda { .. } => {
-            Err(Error::Sistema("Eso lo hace la compu.".into()))
-        }
+        // Los de archivos los hace `compu::herramientas::aplicar` y el
+        // borrador `google::mails::guardar_borrador` (ver ciclo.rs).
+        _ => Err(Error::Sistema("Eso no se hace acá.".into())),
     }
 }
 

@@ -89,7 +89,8 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta }: PanelProps) {
   // Un cambio de archivo esperando el "sí" (v0.7.1): como al editar, el
   // resto se apaga, y las noticias (que quedan justo debajo) se esconden
   // para dejarle lugar al antes y después.
-  const confirmandoArchivo = useAsistente((s) => s.cambio !== null && s.confirmacion !== null);
+  // Un cambio de archivo o un borrador de Gmail ocupan más lugar: el resto se apaga.
+  const confirmandoArchivo = useAsistente((s) => (s.cambio !== null || s.borrador !== null) && s.confirmacion !== null);
   /** Props para el envoltorio de cada widget según qué se está editando. */
   const estado = (propio?: Edicion, debajoDeLaEsfera = false) => ({
     apagado: (edicion !== null && edicion !== propio) || confirmandoArchivo,

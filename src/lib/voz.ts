@@ -25,7 +25,7 @@ export function esferaSegun(asistente: EstadoEsfera, voz: EstadoVoz): EstadoEsfe
 }
 
 /** La línea chica arriba de la respuesta cuando no hay un pedido escrito. */
-export function pistaDeVoz(voz: EstadoVoz): string | null {
+export function pistaDeVoz(voz: EstadoVoz, enAjustes = false): string | null {
   switch (voz) {
     case "preparando":
       return "Preparando la voz…";
@@ -36,7 +36,7 @@ export function pistaDeVoz(voz: EstadoVoz): string | null {
     case "transcribiendo":
       return "Entendiendo…";
     case "pausada":
-      return "No escucho mientras escribís";
+      return enAjustes ? "No escucho mientras estás en Ajustes" : "No escucho mientras escribís";
     case "sin_modelos":
       return "Para hablarme, bajá la voz en Ajustes";
     default:

@@ -97,6 +97,9 @@ pub enum Orden {
     Callar,
     Configurar(AjustesVoz),
     Microfono(DelMicrofono),
+    /// Se abrió (`true`) o cerró (`false`) Ajustes (v0.8): mientras está
+    /// abierto se suelta el micrófono, también el de "Oye Nova".
+    PausaAjustes(bool),
     /// Cambió "no molestar" (puede pausar "Oye Nova").
     ConfigurarAvisos(crate::dominio::avisos::AjustesAvisos),
     /// Nova se cierra: cerrar los programas de voz y avisar por el canal.
@@ -142,6 +145,9 @@ pub struct Motor {
     esperaba_palabra: bool,
     /// Sesión bloqueada, a batería o en "no molestar": no escucha la palabra.
     palabra_en_pausa: bool,
+    /// Ajustes está abierto: no escucha nada, ni pedidos ni "Oye Nova" (v0.8).
+    /// Se levanta solo al cerrarse el panel.
+    en_ajustes: bool,
     ultima_revision: Instant,
     avisos: crate::dominio::avisos::AjustesAvisos,
     /// En los tests no hay micrófono: el audio llega por `Orden::Microfono`
@@ -183,6 +189,7 @@ impl Motor {
             al_cambiar_espera: None,
             esperaba_palabra: false,
             palabra_en_pausa: false,
+            en_ajustes: false,
             ultima_revision: Instant::now(),
             avisos: Default::default(),
             microfono_de_prueba: None,
@@ -278,6 +285,9 @@ impl Motor {
             Orden::Activar => self.activar(),
             Orden::Desactivar => {
                 self.activo = false;
+                // Con el panel cerrado Ajustes ya no está a la vista: "Oye
+                // Nova" vuelve aunque la interfaz no haya avisado el cierre.
+                self.en_ajustes = false;
                 self.esperando = false;
                 self.callar();
                 self.cerrar_microfono();
@@ -293,6 +303,7 @@ impl Motor {
                     self.avisar(Estado::Pausada, None);
                 }
             }
+            Orden::PausaAjustes(abierto) => self.pausa_ajustes(abierto),
             Orden::Reanudar => {
                 self.pausado = false;
                 self.esperando = false;
@@ -379,6 +390,10 @@ impl Motor {
         if !self.modelos_listos() {
             return self.avisar(Estado::SinModelos, None);
         }
+        if self.en_ajustes {
+            // El micrófono se abre recién al cerrar Ajustes.
+            return self.avisar(Estado::Pausada, None);
+        }
         if self.whisper.as_mut().is_none_or(|w| !w.vivo()) {
             self.avisar(Estado::Preparando, None);
             // Arrancar Whisper es asíncrono (espera a que responda); acá se
@@ -405,7 +420,7 @@ impl Motor {
         }
         self.vad.reiniciar();
         if self.habla.is_none() {
-            self.avisar(if self.pausado { Estado::Pausada } else { Estado::Escuchando }, None);
+            self.avisar(if self.en_pausa() { Estado::Pausada } else { Estado::Escuchando }, None);
         }
     }
 
@@ -417,8 +432,34 @@ impl Motor {
         self.nivel_mic = 0.0;
     }
 
+    /// Pausado porque estás escribiendo o porque Ajustes está abierto.
+    fn en_pausa(&self) -> bool {
+        self.pausado || self.en_ajustes
+    }
+
+    /// Ajustes se abrió o se cerró. Abierto: suelta el micrófono (con el panel
+    /// abierto o esperando "Oye Nova"). Cerrado: vuelve a lo de antes.
+    fn pausa_ajustes(&mut self, abierto: bool) {
+        if abierto == self.en_ajustes {
+            return;
+        }
+        self.en_ajustes = abierto;
+        if abierto {
+            self.cerrar_microfono();
+            if self.activo && self.habla.is_none() {
+                self.avisar(Estado::Pausada, None);
+            }
+        } else if self.activo {
+            self.volver_a_escuchar();
+        }
+        if !self.activo {
+            // `preparar_palabra` mira `espera_palabra`: suelta o abre el micrófono.
+            self.preparar_palabra();
+        }
+    }
+
     fn escuchando(&self) -> bool {
-        self.activo && !self.pausado && !self.esperando && self.habla.is_none() && Instant::now() >= self.sordo_hasta
+        self.activo && !self.en_pausa() && !self.esperando && self.habla.is_none() && Instant::now() >= self.sordo_hasta
     }
 
     fn volver_a_escuchar(&mut self) {
@@ -429,13 +470,14 @@ impl Motor {
             return self.activar();
         }
         self.vad.reiniciar();
-        self.avisar(if self.pausado { Estado::Pausada } else { Estado::Escuchando }, None);
+        self.avisar(if self.en_pausa() { Estado::Pausada } else { Estado::Escuchando }, None);
     }
 
     /// ¿Con el panel cerrado hay que esperar "Oye Nova"?
     fn espera_palabra(&self) -> bool {
         !self.activo
             && !self.palabra_en_pausa
+            && !self.en_ajustes
             && self.ajustes.activada
             && self.ajustes.palabra_clave
             && self.modelos_listos()
@@ -503,7 +545,11 @@ impl Motor {
     /// ¿Está esperando "Oye Nova" ahora mismo? (micrófono abierto con el
     /// panel cerrado). Se avisa solo cuando cambia.
     fn avisar_espera(&mut self) {
-        let espera = !self.activo && self.detector.is_some() && self.microfono.is_some() && !self.palabra_en_pausa;
+        let espera = !self.activo
+            && self.detector.is_some()
+            && self.microfono.is_some()
+            && !self.palabra_en_pausa
+            && !self.en_ajustes;
         if espera != self.esperaba_palabra {
             self.esperaba_palabra = espera;
             if let Some(f) = &self.al_cambiar_espera {
@@ -745,7 +791,7 @@ impl Motor {
             self.habla = None;
             self.sordo_hasta = Instant::now() + COLA_DEL_ECO;
             if self.activo {
-                self.avisar(if self.pausado { Estado::Pausada } else { Estado::Escuchando }, None);
+                self.avisar(if self.en_pausa() { Estado::Pausada } else { Estado::Escuchando }, None);
                 self.vad.reiniciar();
             } else {
                 self.parlante = None;
@@ -797,6 +843,33 @@ mod tests {
         // Si una frase falla, el resto no se dice.
         motor.atender(Orden::Sintetizado { habla: 5, resultado: Err(crate::error::Error::Sistema("sin red".into())) });
         assert_eq!(motor.habla.as_ref().unwrap().faltan, 0);
+    }
+
+    #[test]
+    fn con_ajustes_abierto_no_escucha_ni_al_reanudar() {
+        let mut motor = motor_sin_modelos();
+        motor.atender(Orden::PausaAjustes(true));
+        assert!(!motor.escuchando());
+        assert!(motor.remuestreador.is_none(), "suelta el micrófono");
+        // Terminar de escribir no le devuelve el oído mientras sigue Ajustes.
+        motor.atender(Orden::Reanudar);
+        assert!(!motor.escuchando());
+        motor.atender(Orden::PausaAjustes(false));
+        assert!(motor.escuchando());
+    }
+
+    #[test]
+    fn cerrar_el_panel_levanta_la_pausa_de_ajustes() {
+        let mut motor = motor_sin_modelos();
+        motor.atender(Orden::PausaAjustes(true));
+        assert!(!motor.espera_palabra());
+        motor.atender(Orden::Desactivar);
+        assert!(!motor.en_ajustes);
+        // Sin modelos no espera la palabra igual, pero ya no es por Ajustes.
+        motor.ajustes.palabra_clave = true;
+        motor.atender(Orden::PausaAjustes(true));
+        motor.atender(Orden::Desactivar);
+        assert!(!motor.en_ajustes);
     }
 
     #[test]

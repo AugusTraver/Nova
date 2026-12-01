@@ -241,8 +241,9 @@ pub async fn enviar_mensaje(
 }
 
 /// Los botones "Sí, borralo" / "No" debajo de la esfera.
+/// Es `async` desde v0.8: dejar un borrador espera a Gmail.
 #[tauri::command]
-pub fn confirmar_accion(
+pub async fn confirmar_accion(
     app: AppHandle,
     db: State<'_, Db>,
     asistente: State<'_, Asistente>,
@@ -250,7 +251,7 @@ pub fn confirmar_accion(
     progreso: Channel<Progreso>,
 ) -> Resultado<Turno> {
     let avisos = AvisosTauri { app, canal: progreso };
-    ciclo::resolver_pendiente(&db, &asistente, aceptar, &avisos, &Ahora::del_sistema())
+    ciclo::resolver_pendiente(&db, &asistente, aceptar, &avisos, &Ahora::del_sistema()).await
 }
 
 #[tauri::command]
@@ -377,6 +378,9 @@ pub struct VistaGoogle {
     /// La última vez que sincronizó bien (ISO 8601).
     pub sincronizado_en: Option<String>,
     pub primera_vez: Option<sincro_google::Resumen>,
+    /// Conectado con el permiso de Gmail (v0.8). Conectado sin esto = hay
+    /// que reconectar una vez para sumar Gmail.
+    pub gmail: bool,
 }
 
 fn vista_google(db: &Db, google: &Google) -> Resultado<VistaGoogle> {
@@ -389,7 +393,132 @@ fn vista_google(db: &Db, google: &Google) -> Resultado<VistaGoogle> {
         error: if conectado { cache.error } else { None },
         sincronizado_en: if conectado { cache.obtenido_en } else { None },
         primera_vez: cache.datos.and_then(|d| d.primera_vez),
+        gmail: crate::google::mails::conectado(&db.conexion()),
     })
+}
+
+// ---------- Spotify (v0.8) ----------
+
+/// Lo que ve Ajustes de Spotify. El ID del cliente y el permiso nunca salen del llavero.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VistaSpotify {
+    pub tiene_cliente: bool,
+    pub conectado: bool,
+    pub conectando: bool,
+    /// La dirección que hay que registrar en el panel de desarrolladores.
+    pub redireccion: String,
+}
+
+fn vista_spotify(asistente: &Asistente) -> Resultado<VistaSpotify> {
+    Ok(VistaSpotify {
+        tiene_cliente: llavero::leer(crate::spotify::oauth::CUENTA_CLIENTE_ID)?.is_some(),
+        conectado: crate::spotify::conectado(),
+        conectando: asistente.spotify.conectando(),
+        redireccion: crate::spotify::oauth::REDIRECCION.into(),
+    })
+}
+
+#[tauri::command]
+pub fn obtener_spotify(asistente: State<'_, Asistente>) -> Resultado<VistaSpotify> {
+    vista_spotify(&asistente)
+}
+
+/// El ID del cliente de la app de Spotify, al llavero. Vacío = borrarlo.
+/// Cambiarlo borra el permiso viejo (era de otra app).
+#[tauri::command]
+pub fn guardar_cliente_spotify(asistente: State<'_, Asistente>, id: String) -> Resultado<VistaSpotify> {
+    let id = id.trim();
+    let anterior = llavero::leer(crate::spotify::oauth::CUENTA_CLIENTE_ID)?;
+    if id.is_empty() {
+        llavero::borrar(crate::spotify::oauth::CUENTA_CLIENTE_ID)?;
+        llavero::borrar(crate::spotify::oauth::CUENTA_PERMISO)?;
+    } else {
+        crate::dominio::musica::validar_cliente_id(id).map_err(Error::Validacion)?;
+        if anterior.as_deref().is_some_and(|a| a != id) {
+            llavero::borrar(crate::spotify::oauth::CUENTA_PERMISO)?;
+        }
+        llavero::guardar(crate::spotify::oauth::CUENTA_CLIENTE_ID, id)?;
+    }
+    if let Some(c) = asistente.spotify.cliente() {
+        c.olvidar_acceso();
+    }
+    vista_spotify(&asistente)
+}
+
+/// Abre el navegador para que aceptes y espera la vuelta (hasta 5 minutos).
+#[tauri::command]
+pub async fn conectar_spotify(app: AppHandle) -> Resultado<VistaSpotify> {
+    let cliente_id = llavero::leer(crate::spotify::oauth::CUENTA_CLIENTE_ID)?
+        .ok_or_else(|| Error::Validacion("Primero cargá el ID del cliente de Spotify.".into()))?;
+    if !app.state::<Asistente>().spotify.empezar_conexion() {
+        return invalido("Ya hay una conexión en curso: terminala en el navegador.");
+    }
+    let resultado = conectar_con_spotify(&app, &cliente_id).await;
+    let asistente = app.state::<Asistente>();
+    asistente.spotify.terminar_conexion();
+    resultado?;
+    vista_spotify(&asistente)
+}
+
+async fn conectar_con_spotify(app: &AppHandle, cliente_id: &str) -> Resultado<()> {
+    let intento = crate::spotify::oauth::Intento::nuevo(cliente_id)?;
+    compu::sistema::abrir(std::ffi::OsStr::new(&intento.direccion), None).map_err(Error::Sistema)?;
+    let app_hilo = app.clone();
+    let (intento, codigo) = tauri::async_runtime::spawn_blocking(move || {
+        let asistente = app_hilo.state::<Asistente>();
+        let codigo = intento.esperar_codigo(&|| asistente.spotify.cancelado());
+        (intento, codigo)
+    })
+    .await
+    .map_err(|e| Error::Sistema(format!("Se cortó la espera de Spotify: {e}")))?;
+    let codigo = codigo?;
+    let asistente = app.state::<Asistente>();
+    let cliente = asistente.spotify.cliente().ok_or_else(|| Error::Sistema("No hay cliente de Spotify.".into()))?;
+    let tokens = crate::spotify::oauth::cambiar_codigo(cliente.http(), cliente_id, &codigo, &intento.verificador).await?;
+    let permiso = tokens.refresh_token.ok_or_else(|| Error::Validacion("Spotify no mandó un permiso duradero. Probá de nuevo.".into()))?;
+    llavero::guardar(crate::spotify::oauth::CUENTA_PERMISO, &permiso)?;
+    cliente.recordar_acceso(tokens.access_token, tokens.expires_in);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn cancelar_conexion_spotify(asistente: State<'_, Asistente>) {
+    asistente.spotify.cancelar_conexion();
+}
+
+/// Borra el permiso del llavero. Spotify no tiene cómo revocarlo desde una
+/// app: si querés, se saca en spotify.com/account/apps.
+#[tauri::command]
+pub fn desconectar_spotify(asistente: State<'_, Asistente>) -> Resultado<VistaSpotify> {
+    llavero::borrar(crate::spotify::oauth::CUENTA_PERMISO)?;
+    if let Some(c) = asistente.spotify.cliente() {
+        c.olvidar_acceso();
+    }
+    vista_spotify(&asistente)
+}
+
+// ---------- Gmail (v0.8) ----------
+
+#[tauri::command]
+pub fn obtener_ajustes_gmail(db: State<'_, Db>) -> Resultado<crate::dominio::gmail::AjustesGmail> {
+    preferencias::gmail(&db.conexion())
+}
+
+/// Los remitentes de la facu y los importantes. Devuelve lo guardado (limpio).
+#[tauri::command]
+pub fn guardar_ajustes_gmail(
+    db: State<'_, Db>,
+    fondo: State<'_, Fondo>,
+    ajustes: crate::dominio::gmail::AjustesGmail,
+) -> Resultado<crate::dominio::gmail::AjustesGmail> {
+    let ajustes = ajustes.validar().map_err(Error::Validacion)?;
+    let conexion = db.conexion();
+    preferencias::guardar(&conexion, preferencias::GMAIL, &ajustes)?;
+    // Lo importante puede haber cambiado: se revisa de nuevo.
+    crate::repos::cache::vencer(&conexion, crate::google::mails::CLAVE, &Ahora::del_sistema())?;
+    fondo.despertar();
+    Ok(ajustes)
 }
 
 #[tauri::command]
@@ -467,6 +596,8 @@ async fn conectar(app: &AppHandle, cliente: &oauth::Cliente) -> Resultado<()> {
         Error::Validacion("Google no mandó un permiso duradero. Quitá Nova en myaccount.google.com/permissions y probá de nuevo.".into())
     })?;
     llavero::guardar(oauth::CUENTA_PERMISO, &permiso)?;
+    // Qué permisos diste de verdad (Gmail se puede destildar al aceptar).
+    preferencias::guardar(&app.state::<Db>().conexion(), preferencias::GOOGLE_ALCANCES, &tokens.scope.clone().unwrap_or_default())?;
     google.api.recordar_acceso(tokens.access_token, tokens.expires_in);
     // Se empieza de cero: la primera vuelta trae todo y junta por id, sin duplicar.
     sincro_google::olvidar(&app.state::<Db>().conexion())?;
@@ -492,6 +623,8 @@ pub async fn desconectar_google(app: AppHandle) -> Resultado<VistaGoogle> {
     google.api.olvidar_acceso();
     let db = app.state::<Db>();
     sincro_google::olvidar(&db.conexion())?;
+    preferencias::guardar(&db.conexion(), preferencias::GOOGLE_ALCANCES, &String::new())?;
+    crate::repos::cache::borrar(&db.conexion(), crate::google::mails::CLAVE)?;
     let _ = app.emit(EVENTO_DATOS_CAMBIADOS, [Fuente::Agenda]);
     vista_google(&db, &google)
 }
@@ -1008,6 +1141,13 @@ pub fn reanudar_escucha(app: AppHandle, db: State<'_, Db>, voz: State<'_, Voz>) 
     orden_voz(&app, &db, &voz, Orden::Reanudar)
 }
 
+/// Se abrió o cerró Ajustes (v0.8): abierto, no escucha ni espera "Oye Nova".
+/// Al cerrarse el panel la pausa se levanta sola (`Orden::Desactivar`).
+#[tauri::command]
+pub fn pausa_por_ajustes(app: AppHandle, db: State<'_, Db>, voz: State<'_, Voz>, abierto: bool) -> Resultado<()> {
+    orden_voz(&app, &db, &voz, Orden::PausaAjustes(abierto))
+}
+
 /// El asistente está pensando (pedido escrito): no escuchar mientras tanto.
 #[tauri::command]
 pub fn esperar_respuesta(app: AppHandle, db: State<'_, Db>, voz: State<'_, Voz>) -> Resultado<()> {
@@ -1137,8 +1277,8 @@ mod tests {
         assert_eq!(claves(&serde_json::to_value(&fisica).unwrap()), ["color", "id", "nombre"]);
 
         // Asistente (src/lib/tipos.ts: Turno, Progreso, Fuente, VistaAjustesIa).
-        let turno = Turno { respuesta: "Listo.".into(), confirmacion: Some("¿Borro?".into()), cambio: None };
-        assert_eq!(claves(&serde_json::to_value(&turno).unwrap()), ["cambio", "confirmacion", "respuesta"]);
+        let turno = Turno { respuesta: "Listo.".into(), confirmacion: Some("¿Borro?".into()), cambio: None, borrador: None };
+        assert_eq!(claves(&serde_json::to_value(&turno).unwrap()), ["borrador", "cambio", "confirmacion", "respuesta"]);
         assert_eq!(serde_json::to_value(Progreso::Pensando).unwrap(), json!({ "tipo": "pensando" }));
         assert_eq!(
             serde_json::to_value(Progreso::Herramienta { nombre: "crear_evento".into() }).unwrap(),
@@ -1163,8 +1303,8 @@ mod tests {
         assert_eq!(
             claves(&avisos),
             [
-                "desde", "enVoz", "eventos", "hasta", "horaVencimientos", "minutosAntes", "minutosViaje", "noMolestar",
-                "noMolestarPausaPalabra", "partidos", "salir", "vencimientos"
+                "desde", "eventos", "hablarSola", "hasta", "horaVencimientos", "mails", "minutosAntes", "minutosViaje",
+                "noMolestar", "noMolestarPausaPalabra", "partidos", "salir", "vencimientos"
             ]
         );
 
@@ -1189,7 +1329,7 @@ mod tests {
         let v = serde_json::to_value(&vista).unwrap();
         assert_eq!(claves(&v), ["accion", "archivo", "carpeta", "lineas", "mas", "nota"]);
         assert_eq!(v["lineas"][0], json!({ "tipo": "sale", "inicio": "el ", "marca": "martes", "fin": "" }));
-        let turno = serde_json::to_value(Turno { respuesta: "¿Cambio?".into(), confirmacion: None, cambio: Some(vista) }).unwrap();
+        let turno = serde_json::to_value(Turno { respuesta: "¿Cambio?".into(), confirmacion: None, cambio: Some(vista), borrador: None }).unwrap();
         assert_eq!(turno["cambio"]["accion"], "cambiar");
 
         let ajustes = AjustesCompu {
@@ -1216,10 +1356,29 @@ mod tests {
             error: None,
             sincronizado_en: Some("2026-11-17T12:00:00-03:00".into()),
             primera_vez: Some(sincro_google::Resumen { traidos: 3, subidos: 2, juntados: 1, borrados: 0 }),
+            gmail: true,
         };
         let v = serde_json::to_value(&vista).unwrap();
-        assert_eq!(claves(&v), ["conectado", "conectando", "error", "primeraVez", "sincronizadoEn", "tieneCliente"]);
+        assert_eq!(claves(&v), ["conectado", "conectando", "error", "gmail", "primeraVez", "sincronizadoEn", "tieneCliente"]);
         assert_eq!(claves(&v["primeraVez"]), ["borrados", "juntados", "subidos", "traidos"]);
+    }
+
+    /// Spotify (src/lib/tipos.ts: VistaSpotify).
+    #[test]
+    fn contrato_de_spotify() {
+        let v = serde_json::to_value(VistaSpotify { tiene_cliente: true, conectado: false, conectando: false, redireccion: "x".into() }).unwrap();
+        assert_eq!(claves(&v), ["conectado", "conectando", "redireccion", "tieneCliente"]);
+    }
+
+    /// Gmail (src/lib/tipos.ts: AjustesGmail, VistaBorrador).
+    #[test]
+    fn contrato_de_gmail() {
+        let v = serde_json::to_value(crate::dominio::gmail::AjustesGmail::default()).unwrap();
+        assert_eq!(claves(&v), ["facu", "importantes"]);
+        let vista = crate::dominio::gmail::VistaBorrador { para: "a".into(), asunto: "b".into(), texto: "c".into() };
+        let turno = serde_json::to_value(Turno { respuesta: "¿Lo dejo?".into(), confirmacion: None, cambio: None, borrador: Some(vista) }).unwrap();
+        assert_eq!(claves(&turno), ["borrador", "cambio", "confirmacion", "respuesta"]);
+        assert_eq!(claves(&turno["borrador"]), ["asunto", "para", "texto"]);
     }
 
     #[test]

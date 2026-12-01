@@ -26,6 +26,13 @@ const PASOS: Record<string, string> = {
   poner_temporizador: "Poniendo el temporizador…",
   // Internet (v0.7.4)
   buscar_en_internet: "Buscando en internet…",
+  buscar_mails: "Mirando tus mails…",
+  estado_compu: "Mirando cómo anda la compu…",
+  poner_musica: "Buscando en Spotify…",
+  que_suena: "Fijándome qué suena…",
+  cerrar_programa: "Buscando el programa…",
+  leer_mail: "Leyendo el mail…",
+  crear_borrador: "Escribiendo el borrador…",
   consultar_formacion: "Mirando la formación…",
 };
 
@@ -47,6 +54,9 @@ export function textoDelSi(pregunta: string, cambio: VistaCambio | null): string
   if (cambio) return SI_ARCHIVO[cambio.accion];
   if (pregunta.endsWith("en el navegador?")) return "Sí, buscalo";
   if (pregunta.startsWith("¿Borro")) return "Sí, borralo";
+  if (pregunta.startsWith("¿Dejo este borrador")) return "Sí, dejalo en Borradores";
+  if (pregunta.startsWith("¿Cierro")) return "Sí, cerralo";
+  if (pregunta.includes("¿Lo abro y pongo")) return "Sí, abrilo";
   return "Sí";
 }
 

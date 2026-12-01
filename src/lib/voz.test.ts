@@ -17,6 +17,8 @@ describe("voz", () => {
     expect(pistaDeVoz("escuchando")).toBe("Te escucho");
     expect(pistaDeVoz("hablando")).toBeNull();
     expect(pistaDeVoz("sin_modelos")).toContain("Ajustes");
+    expect(pistaDeVoz("pausada")).toBe("No escucho mientras escribís");
+    expect(pistaDeVoz("pausada", true)).toBe("No escucho mientras estás en Ajustes");
   });
 
   it("progreso de la descarga", () => {

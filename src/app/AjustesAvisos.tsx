@@ -65,11 +65,20 @@ export function AjustesAvisos({ avisos, alCambiar }: { avisos: TipoAjustesAvisos
         valor={avisos.partidos}
         alCambiar={(partidos) => cambiar({ partidos })}
       />
+      <Interruptor texto="Los mails importantes nuevos" valor={avisos.mails} alCambiar={(mails) => cambiar({ mails })} />
+
       <Interruptor
-        texto="Además, que Nova lo diga en voz alta"
-        valor={avisos.enVoz}
-        alCambiar={(enVoz) => cambiar({ enVoz })}
+        texto="Que Nova hable sola"
+        valor={avisos.hablarSola}
+        alCambiar={(hablarSola) => cambiar({ hablarSola })}
       />
+      {avisos.hablarSola && (
+        <p className="-mt-2 text-[13px] leading-snug text-tinta-3">
+          Te dice lo que importa (un mail importante, algo que está por empezar, un gol de Boca) solo si estás en la
+          compu y con el panel cerrado, y como mucho una vez cada 15 minutos. El gol no espera. Si no, queda la
+          notificación.
+        </p>
+      )}
 
       <Interruptor texto="No molestar" valor={avisos.noMolestar} alCambiar={(noMolestar) => cambiar({ noMolestar })} />
       {avisos.noMolestar && (

@@ -16,6 +16,7 @@ use super::{AjustesCompu, Compu, youtube};
 use crate::asistente::herramientas::{AccionPendiente, Salida, funcion};
 use crate::db::Db;
 use crate::dominio::compu::{self as reglas, Reemplazo, se_puede_abrir, se_puede_abrir_con_programa};
+use crate::dominio::estado_compu as estado;
 use crate::dominio::lenguaje::normalizar;
 use crate::repos::{Ahora, preferencias};
 
@@ -23,9 +24,15 @@ pub const ABRIR: [&str; 5] = ["abrir_pagina", "buscar_en_google", "poner_video",
 pub const ARCHIVOS: [&str; 6] =
     ["abrir_archivo", "leer_archivo", "cambiar_archivo", "crear_archivo", "borrar_archivo", "deshacer_cambio"];
 pub const MUSICA: [&str; 1] = ["controlar_musica"];
+/// v0.8: cómo anda la compu y cerrar un programa.
+pub const SISTEMA: [&str; 2] = ["estado_compu", "cerrar_programa"];
 
 pub fn es_de_la_compu(nombre: &str) -> bool {
-    ABRIR.contains(&nombre) || ARCHIVOS.contains(&nombre) || MUSICA.contains(&nombre)
+    ABRIR.contains(&nombre)
+        || ARCHIVOS.contains(&nombre)
+        || MUSICA.contains(&nombre)
+        || SISTEMA.contains(&nombre)
+        || crate::spotify::herramientas::es_de_spotify(nombre)
 }
 
 /// Las definiciones nombradas. Las páginas guardadas van en la descripción
@@ -125,8 +132,25 @@ pub fn definiciones(nombres: &[&str], ajustes: &AjustesCompu) -> Vec<Value> {
             }),
             &["accion"],
         ),
+        funcion(
+            "estado_compu",
+            "Cómo anda la compu: qué programas usan más procesador y memoria, el espacio en disco y la batería.",
+            json!({}),
+            &[],
+        ),
+        funcion(
+            "cerrar_programa",
+            "Cierra un programa como con la X (pide confirmación). Nunca cierra cosas de Windows ni a Nova.",
+            json!({
+                "nombre": { "type": "string", "description": "Ej. 'Chrome'." },
+                "el_que_mas_consume": { "type": "boolean" }
+            }),
+            &[],
+        ),
     ];
-    todas.into_iter().filter(|d| d["function"]["name"].as_str().is_some_and(|n| nombres.contains(&n))).collect()
+    // Las de Spotify (v0.8) van con las de la compu: respetan su interruptor.
+    let spotify = crate::spotify::herramientas::definiciones(nombres);
+    todas.into_iter().filter(|d| d["function"]["name"].as_str().is_some_and(|n| nombres.contains(&n))).chain(spotify).collect()
 }
 
 type Paso<T> = Result<T, String>;
@@ -193,6 +217,8 @@ pub async fn ejecutar(compu: &Compu, db: &Db, nombre: &str, argumentos: &str, ah
             "borrar_archivo" => borrar_archivo(&e, leer(argumentos)?),
             "deshacer_cambio" => archivos::preparar_deshacer(&db.conexion(), &e.permitidas, ahora).map(para_confirmar),
             "controlar_musica" => controlar_musica(compu, leer(argumentos)?),
+            "estado_compu" => estado_compu(compu),
+            "cerrar_programa" => preparar_cierre(compu, leer(argumentos)?),
             otro => Err(format!("No existe la herramienta «{otro}».")),
         }
     }
@@ -214,6 +240,74 @@ fn abrir_url(compu: &Compu, url: &str) -> Paso<()> {
 }
 
 /// El "sí" a "¿Lo busco en el navegador?" (v0.7.4).
+// ---------- Estado de la compu (v0.8) ----------
+
+fn estado_compu(compu: &Compu) -> Paso<Salida> {
+    let medicion = compu.manos().medir()?;
+    let programas = estado::agrupar(&medicion.procesos, std::process::id());
+    let mut v = estado::para_el_modelo(&medicion, &programas);
+    v["nota"] = json!("Contestá en una o dos frases: qué la frena y, si hace falta, el disco o la batería. \
+                       Podés ofrecer cerrar uno que no diga no_se_cierra.");
+    Ok(hecho(v))
+}
+
+#[derive(Deserialize)]
+struct ArgsCerrar {
+    #[serde(default)]
+    nombre: Option<String>,
+    #[serde(default)]
+    el_que_mas_consume: bool,
+}
+
+fn preparar_cierre(compu: &Compu, a: ArgsCerrar) -> Paso<Salida> {
+    let cual = match con_valor(a.nombre) {
+        Some(n) if !a.el_que_mas_consume => estado::CualCerrar::Nombre(n),
+        _ if a.el_que_mas_consume => estado::CualCerrar::ElQueMasConsume,
+        _ => return Err("¿Cuál programa? Decime el nombre o pedí el que más consume.".into()),
+    };
+    let medicion = compu.manos().medir()?;
+    let programas = estado::agrupar(&medicion.procesos, std::process::id());
+    let elegido = estado::elegir(&programas, &cual)?;
+    let pregunta = format!("¿Cierro {}? Si tenés algo sin guardar, te va a preguntar.", elegido.nombre);
+    Ok(Salida {
+        para_modelo: json!({
+            "esperando_confirmacion": pregunta,
+            "programa": elegido.nombre,
+            "cpu": format!("{}%", elegido.cpu.round() as i64),
+            "memoria": estado::tamano(elegido.memoria),
+            "nota": "Todavía no cerró nada: el usuario lo confirma con un botón. Preguntale en pocas palabras."
+        })
+        .to_string(),
+        pendiente: Some(AccionPendiente::CerrarPrograma { exe: elegido.exe.clone(), nombre: elegido.nombre.clone(), pregunta }),
+        ..Default::default()
+    })
+}
+
+/// Cierra el programa que el usuario confirmó. Se vuelve a medir: puede
+/// haberse cerrado solo, o su número de proceso ser ahora de otro.
+pub fn cerrar(compu: &Compu, db: &Db, exe: &str, nombre: &str) -> String {
+    match entorno(db) {
+        Ok(e) if e.ajustes.activa => {}
+        _ => return "El acceso a la compu está apagado en Ajustes.".into(),
+    }
+    let medicion = match compu.manos().medir() {
+        Ok(m) => m,
+        Err(motivo) => return format!("No pude cerrarlo: {motivo}"),
+    };
+    let programas = estado::agrupar(&medicion.procesos, std::process::id());
+    let Some(programa) = programas.iter().find(|p| p.exe == exe) else {
+        return format!("{nombre} ya no estaba abierto.");
+    };
+    if programa.protegido {
+        return format!("{nombre} es de Windows o de Nova: no lo cierro.");
+    }
+    match compu.manos().cerrar(&programa.pids) {
+        Ok(true) => format!("Listo, cerré {nombre}."),
+        Ok(false) => format!("Le pedí a {nombre} que se cierre, pero sigue abierto: capaz te pregunta si querés guardar algo."),
+        Err(motivo) => format!("No pude cerrarlo: {motivo}"),
+    }
+}
+
 pub fn abrir_busqueda(compu: &Compu, consulta: &str) -> String {
     match reglas::busqueda_google(consulta).and_then(|url| abrir_url(compu, &url)) {
         Ok(()) => "Listo, te la abrí.".into(),

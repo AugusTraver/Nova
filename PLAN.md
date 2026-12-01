@@ -150,7 +150,21 @@ Acá Nova solo **abre** cosas: no lee la página ni contesta con lo que dice. Es
 
 **Terminado cuando:** le pregunto por voz algo actual que no sabe y me contesta buscando, diciendo de dónde lo sacó, sin pasarse del límite por minuto de Groq.
 
-## v0.8 — Instalable y de todos los días
+## v0.8 — Ajustes nuevos, Gmail y una Nova que habla sola
+**Objetivo:** que Ajustes se pueda recorrer fácil y que Nova esté al tanto de más cosas (mail, la compu, la música) y avise sin que le pregunten.
+- **Ajustes con pestañas** (como las de Fortnite): General, Asistente, Voz, Conexiones, Compu, Avisos y Datos. Cada pestaña muestra solo lo suyo, con la estética "Atmósfera".
+- **No escucha mientras Ajustes está abierto:** el micrófono y "Oye Nova" se pausan y vuelven al cerrarlo.
+- **Gmail** (con la misma conexión de Google que Calendar): "¿me llegó algo de la facu?", "¿qué mails importantes tengo?", los mails nuevos en el resumen del día. Contestar o escribir un mail: Nova lo deja en Borradores de Gmail y lo mando yo desde Gmail (nunca manda nada).
+- **Nova habla sola:** además de contestar, avisa por su cuenta lo que importa ("te llegó un mail del profe de Análisis", "en una hora tenés el parcial", "¡gol de Boca!"), en voz alta si estoy en la compu. Respeta "no molestar" y se puede apagar en Ajustes.
+- **Estado de la compu:** "¿por qué está lenta la compu?" dice qué programa consume más y ofrece cerrarlo (con confirmación); también el espacio en disco y la batería. Con la librería `sysinfo`.
+- **Spotify:** "poné algo para estudiar", "¿qué está sonando?", "pasá de tema". Con la API de Spotify y mi cuenta Premium (conectar y desconectar desde Ajustes, el permiso en el llavero). Pausar, pasar y saber qué suena andan también sin internet de Spotify, con los controles de Windows.
+- WhatsApp queda afuera por ahora (no tiene API oficial para cuentas personales).
+
+**Terminado cuando:** abro Ajustes y está por pestañas sin que Nova me escuche, le pregunto por voz si me llegó algo de la facu y me contesta con mis mails, me avisa sola de un mail importante, me dice qué programa está frenando la compu y pone música en Spotify.
+
+**Estado:** terminada (detalle en SPEC 3.4 y 5.12 a 5.15). Probada con las cuentas reales.
+
+## v0.9 — Instalable y de todos los días
 **Objetivo:** que Nova se instale y aguante el uso diario sin abrir la terminal.
 - Instalador para Windows, que conserve los datos y las keys al actualizar.
 - Arranque con el sistema operativo, oculto en la bandeja (configurable).
@@ -161,21 +175,28 @@ Acá Nova solo **abre** cosas: no lee la página ni contesta con lo que dice. Es
 
 **Terminado cuando:** instalo Nova, reinicio Windows, arranca sola, "Oye Nova" la abre, me llega un aviso que dice "Nova" y la uso una semana sin abrir la terminal.
 
+## v0.9.1 — Nova en el celular
+**Objetivo:** hablarle a Nova desde el teléfono, con la compu prendida.
+- Una página web que sirve Nova misma (sin app ni servidor aparte): escribirle o hablarle ("¿qué tengo hoy?", "agendame…") y ver sus respuestas. Se puede agregar a la pantalla de inicio.
+- Los avisos de Nova llegan también al celular.
+- Solo entro yo: la página pide un código que se empareja desde Ajustes. Cómo se llega desde afuera de casa (una red privada como Tailscale o un túnel) se decide al empezar la versión.
+- Lo que manda o cambia algo, con la misma confirmación que en la compu.
+
+**Terminado cuando:** desde el celular, fuera de casa, le pregunto a Nova qué tengo hoy, le pido que agende algo y aparece en el panel de la compu.
+
 ## v1.0 — Pulido y conexiones
 **Objetivo:** que se sienta un producto terminado y que Nova esté conectada a mis cosas.
 - Definir la estética final (partiendo de "Atmósfera"): microanimaciones y sonidos sutiles.
 - README con capturas y GIFs para mostrarlo.
 - Conexiones (evaluar MCP, Model Context Protocol, como forma común de conectarlas en vez de programar cada una a mano; cualquier acción que mande o cambie algo afuera, siempre con confirmación):
-  - **Celular:** hablarle a Nova desde el teléfono (agendar, preguntar, "¿qué tengo hoy?") y que los avisos lleguen también ahí. Cómo (un bot de Telegram, una app web o algo propio) se decide al empezar la versión.
-  - **Gmail:** "¿me llegó algo de la facu?", los mails importantes en el resumen del día, mandar un mail.
-  - **Spotify:** "poné algo para estudiar", "¿qué está sonando?", pasar de tema, elegir playlists.
+  - (El celular pasó a v0.9.1; Gmail y Spotify, a v0.8.)
   - **Google Drive:** buscar y abrir mis apuntes y documentos ("abrí el resumen de Análisis").
   - **GitHub:** cómo vienen mis repos, avisos de issues y pull requests.
   - **Discord:** avisos de mis servidores y mensajes directos.
   - **WhatsApp (opcional):** no tiene API oficial para cuentas personales; entra solo si aparece una forma segura de hacerlo.
 - (A evaluar) Actualizaciones automáticas.
 
-**Terminado cuando:** desde el celular le pido algo a Nova y lo hace, me resume los mails del día, pone música en Spotify, encuentra un apunte en Drive y me avisa de algo de GitHub o Discord.
+**Terminado cuando:** Nova encuentra un apunte en Drive y me avisa de algo de GitHub o Discord, y la estética final está lista.
 
 ## Ideas para después de v1.0
 - Widgets redimensionables (arrastrarlos ya está, desde v0.7.1).

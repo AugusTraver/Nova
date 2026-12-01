@@ -25,6 +25,8 @@ pub struct DatosResumen {
     pub noticia: Option<String>,
     /// "22 grados y despejado, máxima de 26"
     pub clima: Option<String>,
+    /// De quién son los mails importantes sin leer (v0.8): "Prof. Pérez".
+    pub mails: Vec<String>,
 }
 
 fn lista(cosas: &[String]) -> String {
@@ -69,6 +71,15 @@ pub fn texto(d: &DatosResumen) -> String {
             varias[0],
             vencidas_extra(v)
         )),
+    }
+
+    match d.mails.as_slice() {
+        [] => {}
+        [uno] => oraciones.push(format!("Tenés un mail importante sin leer, de {uno}.")),
+        varios => {
+            let de: Vec<String> = varios.iter().take(3).map(|m| format!("de {m}")).collect();
+            oraciones.push(format!("Tenés {} mails importantes sin leer: {}.", cantidad(varios.len()), lista(&de)));
+        }
     }
 
     for f in &d.futbol {
@@ -130,11 +141,13 @@ mod tests {
             futbol: vec!["Boca juega hoy a las 21:30 contra Racing (de local, la Liga Profesional)".into()],
             noticia: Some("Battaglia, ante un desafío con sabor a revancha".into()),
             clima: Some("22 grados y despejado, máxima de 26".into()),
+            mails: vec!["Prof. Pérez".into()],
         };
         assert_eq!(
             texto(&d),
             "Buen día. Hoy tenés Parcial de Análisis a las 9 y Gimnasio a las 19:30. \
              Tenés dos cosas para hoy; la primera, Estudiar para Análisis, y hay una vencida. \
+             Tenés un mail importante sin leer, de Prof. Pérez. \
              Boca juega hoy a las 21:30 contra Racing (de local, la Liga Profesional). \
              Afuera, 22 grados y despejado, máxima de 26. \
              Y entre las noticias: Battaglia, ante un desafío con sabor a revancha."
@@ -150,6 +163,8 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(texto(&d), "Buenas tardes. Hoy tenés 4 eventos, empezando por A y B a las 10. Tenés tres vencidas.");
+        let d = DatosResumen { saludo: "Hola".into(), mails: vec!["Mamá".into(), "Juan".into()], ..Default::default() };
+        assert!(texto(&d).ends_with("Tenés dos mails importantes sin leer: de Mamá y de Juan."));
     }
 
     #[test]

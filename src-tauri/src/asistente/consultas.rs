@@ -245,6 +245,7 @@ pub fn datos_resumen(conexion: &Connection, ahora: &Ahora) -> Paso<DatosResumen>
         futbol,
         noticia,
         clima,
+        mails: crate::google::mails::para_el_resumen(conexion).unwrap_or_default().into_iter().map(|m| m.de).collect(),
     })
 }
 

@@ -5,17 +5,16 @@
 //! `ApiCalendar` es un trait (una interfaz) para que los tests de la
 //! sincronización usen un Google de mentira en memoria.
 
-use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::sync::Arc;
 
 use reqwest::{Method, StatusCode};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::oauth::{self, Cliente};
+use super::oauth;
+use super::sesion::Sesion;
 use crate::dominio::google::EventoGoogle;
 use crate::error::Error;
-use crate::llavero;
 
 const BASE: &str = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 
@@ -88,54 +87,36 @@ struct Pagina {
     time_zone: Option<String>,
 }
 
-/// El cliente de verdad. Guarda el permiso corto en memoria y lo renueva
-/// cuando vence.
+/// El cliente de verdad. El permiso corto vive en la sesión, compartida
+/// con Gmail (v0.8).
 pub struct ClienteCalendar {
-    http: reqwest::Client,
-    acceso: Mutex<Option<(String, Instant)>>,
+    sesion: Arc<Sesion>,
 }
 
 impl ClienteCalendar {
     pub fn nuevo() -> Result<Self, Error> {
-        let http = reqwest::Client::builder()
-            .timeout(Duration::from_secs(20))
-            .connect_timeout(Duration::from_secs(10))
-            .user_agent("Nova/0.7 (app de escritorio personal)")
-            .build()
-            .map_err(|e| Error::Sistema(format!("No pude preparar la conexión: {e}")))?;
-        Ok(ClienteCalendar { http, acceso: Mutex::new(None) })
+        Ok(ClienteCalendar { sesion: Arc::new(Sesion::nueva()?) })
+    }
+
+    /// La sesión, para que Gmail use el mismo permiso.
+    pub fn sesion(&self) -> Arc<Sesion> {
+        Arc::clone(&self.sesion)
     }
 
     pub fn http(&self) -> &reqwest::Client {
-        &self.http
+        self.sesion.http()
     }
 
-    /// Guarda un permiso corto recién conseguido (al conectar).
     pub fn recordar_acceso(&self, token: String, dura_segundos: u64) {
-        let vence = Instant::now() + Duration::from_secs(dura_segundos.saturating_sub(60));
-        *self.acceso.lock().unwrap_or_else(|e| e.into_inner()) = Some((token, vence));
+        self.sesion.recordar_acceso(token, dura_segundos);
     }
 
     pub fn olvidar_acceso(&self) {
-        *self.acceso.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        self.sesion.olvidar_acceso();
     }
 
     async fn acceso(&self) -> Result<String, Falla> {
-        if let Some((token, vence)) = self.acceso.lock().unwrap_or_else(|e| e.into_inner()).clone()
-            && Instant::now() < vence
-        {
-            return Ok(token);
-        }
-        let sin_conectar = || Falla::Permiso("Google Calendar no está conectado.".into());
-        let cliente = Cliente::del_llavero().map_err(|e| Falla::Otra(e.to_string()))?.ok_or_else(sin_conectar)?;
-        let permiso = llavero::leer(oauth::CUENTA_PERMISO).map_err(|e| Falla::Otra(e.to_string()))?.ok_or_else(sin_conectar)?;
-        let tokens = oauth::renovar(&self.http, &cliente, &permiso).await.map_err(|e| match e {
-            Error::Validacion(m) => Falla::Permiso(m),
-            // Sin internet no se puede renovar: se reintenta más tarde.
-            otro => Falla::SinRed(otro.to_string()),
-        })?;
-        self.recordar_acceso(tokens.access_token.clone(), tokens.expires_in.max(120));
-        Ok(tokens.access_token)
+        self.sesion.acceso().await
     }
 
     fn direccion(&self, id: Option<&str>, extra: &[&str]) -> Result<url::Url, Falla> {
@@ -154,7 +135,7 @@ impl ClienteCalendar {
     async fn pedir(&self, metodo: Method, url: url::Url, cuerpo: Option<&Value>, etag: Option<&str>) -> Result<Option<Value>, Falla> {
         for intento in 0..2 {
             let token = self.acceso().await?;
-            let mut pedido = self.http.request(metodo.clone(), url.clone()).bearer_auth(&token);
+            let mut pedido = self.http().request(metodo.clone(), url.clone()).bearer_auth(&token);
             if let Some(c) = cuerpo {
                 pedido = pedido.json(c);
             }

@@ -59,6 +59,11 @@ export function App() {
     const parametros = new URLSearchParams(window.location.search);
     const prueba =
       !enTauri && parametros.has("gol") ? window.setTimeout(() => usePanel.getState().festejarGol(), 3000) : undefined;
+    // `?hablasola`: a los 3 segundos Nova avisa sola un mail importante (v0.8).
+    const hablaSola =
+      !enTauri && parametros.has("hablasola")
+        ? window.setTimeout(() => void api.hablar("Te llegó un mail de Prof. Pérez: Cambio de fecha del parcial."), 3000)
+        : undefined;
     // `?despertar`: el pulso de "Oye Nova" a los 2 segundos.
     const despertar =
       !enTauri && parametros.has("despertar") ? window.setTimeout(() => usePanel.getState().despertar(), 2000) : undefined;
@@ -67,6 +72,7 @@ export function App() {
       quitar?.();
       window.clearTimeout(prueba);
       window.clearTimeout(despertar);
+      window.clearTimeout(hablaSola);
     };
   }, []);
 

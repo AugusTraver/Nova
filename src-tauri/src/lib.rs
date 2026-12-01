@@ -17,6 +17,7 @@ mod llavero;
 mod notificaciones;
 mod noticias;
 mod repos;
+mod spotify;
 mod ventana;
 mod voz;
 
@@ -101,6 +102,14 @@ pub fn run() {
             comandos::desactivar_voz,
             comandos::pausar_escucha,
             comandos::reanudar_escucha,
+            comandos::pausa_por_ajustes,
+            comandos::obtener_spotify,
+            comandos::guardar_cliente_spotify,
+            comandos::conectar_spotify,
+            comandos::cancelar_conexion_spotify,
+            comandos::desconectar_spotify,
+            comandos::obtener_ajustes_gmail,
+            comandos::guardar_ajustes_gmail,
             comandos::esperar_respuesta,
             comandos::hablar,
             comandos::callar,
@@ -124,10 +133,14 @@ pub fn run() {
             // Las copias para deshacer cambios de archivos, en la carpeta local
             // de la app (nunca en el repo ni junto a tus archivos).
             let copias = app.path().app_local_data_dir()?.join("deshacer");
-            app.manage(Asistente::new(compu::Compu::real(copias), busqueda::Red::real()));
-            app.manage(fondo::Fondo::default());
             // Google Calendar (v0.7.2): el cliente de la API y el permiso corto.
-            app.manage(google::Google::nuevo()?);
+            // Gmail (v0.8) usa la misma sesión.
+            let google = google::Google::nuevo()?;
+            let correo = google::gmail::Correo::Real(google::gmail::ClienteGmail::nuevo(google.api.sesion()));
+            app.manage(google);
+            let spotify = spotify::Spotify::nuevo(spotify::Reproductor::Real(spotify::api::ClienteSpotify::nuevo()?));
+            app.manage(Asistente::new(compu::Compu::real(copias), busqueda::Red::real(), correo, spotify));
+            app.manage(fondo::Fondo::default());
             fondo::arrancar(app.handle());
             // Los programas y modelos de voz van en la carpeta local (no la
             // que se sincroniza): son 1,4 GB.

@@ -1,9 +1,15 @@
 //! Google Calendar (v0.7.2): el permiso (`oauth`), la API (`calendario`) y
 //! la sincronización en los dos sentidos (`sincronizar`). La traducción de
 //! eventos y las reglas puras están en `dominio::google`.
+//!
+//! Gmail (v0.8): la API (`gmail`) y lo que ve el modelo (`mails`), con la
+//! misma sesión (`sesion`). Lo puro está en `dominio::gmail`.
 
 pub mod calendario;
+pub mod gmail;
+pub mod mails;
 pub mod oauth;
+pub mod sesion;
 pub mod sincronizar;
 
 use std::sync::atomic::{AtomicBool, Ordering};

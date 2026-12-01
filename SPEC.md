@@ -71,6 +71,12 @@ Costo objetivo: **$0**. Todo lo pago se reemplaza por algo local o por un plan g
 | Hablando | Se deforma según el audio de la respuesta |
 | Error | Destello breve en un color de alerta |
 
+### 3.4 Decisiones de v0.8 (Ajustes por pestañas)
+- **Pestañas:** General (sobre vos, atajo, widgets), Asistente (IA principal y respaldo), Voz (voz y "Oye Nova"), Conexiones (Google Calendar y Gmail, los mails que importan, Spotify, Tavily), Compu, Avisos (avisos, "no molestar", responsabilidades automáticas) y Datos (fútbol, noticias, clima). Se ve una a la vez; las otras quedan montadas y ocultas (`hidden`), así no se pierde lo que estabas editando. Sigue habiendo un solo "Guardar" para todo; Calendar, Spotify y Búsqueda se guardan solas.
+- **Estética:** los nombres como texto sobre el cielo; la elegida en tinta plena con una línea de la luz de la esfera (`--color-luz-borde`) que se desliza entre pestañas (sin animación con "reducir movimiento"). Sin cajas.
+- **Teclado** (patrón "tabs" de WAI-ARIA, `components/Pestanas.tsx` y `lib/pestanas.ts` con tests): solo la pestaña elegida está en el orden de Tab; las flechas cambian de pestaña (y dan la vuelta), Inicio y Fin van a los extremos.
+- **No escucha con Ajustes abierto:** al abrir Ajustes el motor de voz suelta el micrófono, también el de "Oye Nova" (`Orden::PausaAjustes`, comando `pausa_por_ajustes`), y vuelve al cerrarlo. Si se cierra el panel con Ajustes abierto, Rust levanta la pausa solo (`Orden::Desactivar`). Debajo de la esfera dice "No escucho mientras estás en Ajustes". Es un motivo aparte de la pausa por escribir: terminar de escribir no le devuelve el oído mientras sigue Ajustes.
+
 ## 4. Widgets
 
 ### 4.1 Calendario
@@ -196,6 +202,10 @@ Solo fútbol. Prioridad: **Boca Juniors** > **Selección Argentina** > **jugador
 | `resumen_del_dia` | genera el resumen |
 | `buscar_en_internet` | (v0.7.4) busca algo actual que Nova no tiene y contesta con la fuente |
 | `consultar_formacion` | (v0.7.4) con qué once salió Boca o la Selección |
+| `buscar_mails` / `leer_mail` | (v0.8) mails de Gmail: remitente, asunto, fecha y un fragmento |
+| `crear_borrador` | (v0.8) deja un borrador en Gmail, con confirmación; nunca manda |
+| `estado_compu` / `cerrar_programa` | (v0.8) qué frena la compu; cerrar un programa con confirmación |
+| `poner_musica` / `que_suena` | (v0.8) Spotify; `controlar_musica` pasa a usar Spotify si está conectado |
 
 Reglas:
 - Fechas relativas ("el jueves", "a las 3", "mañana") se resuelven con la fecha y hora local actuales (zona horaria del sistema).
@@ -325,7 +335,7 @@ Reglas:
   - **Música:** `controlar_musica` aprieta las teclas de medios de Windows (`SendInput`): pausar o seguir (es la misma tecla), siguiente, anterior, volumen (5 toques = 10 puntos) y silencio.
   - **Temporizadores:** `poner_temporizador` ("avisame en 10 minutos que…" o "a las 6"), hasta un día. Se guardan en `temporizadores` (migración 6) y la tarea de fondo se despierta justo para cada uno. Avisan con una notificación aunque sea "no molestar" (los pediste vos) y en voz si los avisos van en voz.
   - **Horas ambiguas:** "de 6 a 7" quedaba a las 06:00 porque el modelo mandaba "06:00", y con el cero la hora cuenta como de 24 horas. Si el usuario no la dijo con el cero ni aclaró "de la mañana", se le saca el cero y vale la regla de la tarde (`hora_como_la_dijo`).
-- **Para después:** el portapapeles (mandaría lo copiado a Groq) y manejar ventanas (cerrar programas es riesgoso). Poner una canción en Spotify va en v1.0 con la API oficial y tu cuenta (pide Premium): abrir `spotify:track:…` en Windows a veces muestra el tema sin reproducirlo.
+- **Para después:** el portapapeles (mandaría lo copiado a Groq) y manejar ventanas (cerrar programas es riesgoso). Poner una canción en Spotify va en v0.8 con la API oficial y tu cuenta (pide Premium): abrir `spotify:track:…` en Windows a veces muestra el tema sin reproducirlo.
 - **Widgets que se arrastran** (pedido durante v0.7.1, adelantado de "después de v1.0"): se agarran de cualquier parte que no sea un botón, un link o un campo, y quedan donde los soltás. Al soltar, un imán suave (`src/lib/disposicion.ts`, con tests) los mete adentro de la pantalla y los corre lo mínimo para no tapar la esfera, la respuesta o la barra (marcadas con `data-obstaculo`) ni pisar a otro widget. Se guarda cuánto se corrió cada uno como fracción de la pantalla (preferencia `disposicion_widgets`, validada en `dominio/disposicion.rs`), así se ve igual con otra resolución. No se arrastran mientras se edita algo o se confirma un cambio de archivo. En Ajustes, "Volver a su lugar" los acomoda como siempre. Redimensionarlos sigue para después de v1.0.
 
 ### 5.10 Decisiones de v0.7.3 (Gemini de respaldo)
@@ -354,6 +364,44 @@ Reglas:
 - **Ajustes:** sección "Buscar en internet" (`app/AjustesBusqueda.tsx`), por su cuenta como la de Google Calendar: la key de Tavily (no se mira cómo empieza) y "Probar conexión", que pregunta el uso del mes (`/usage`, no gasta créditos): "Anda. Este mes usaste 12 de 1.000 créditos".
 - **En el navegador:** `apiMemoria` contesta "fijate…", "¿a qué hora abre…?", "¿quién ganó…?" y "¿con qué 11 formó Boca?" con fuentes de ejemplo. `?sinbuscar` hace como que no hay key y ofrece abrir el navegador.
 - **Tests reales** (marcados `#[ignore]`): `busca_en_tavily` (1 crédito), `formacion_de_verdad` (ESPN, gratis) y `tokens_con_busqueda` (Groq y 2 créditos de Tavily).
+
+### 5.12 Decisiones de v0.8 (Gmail)
+- **Qué hace:** "¿me llegó algo de la facu?", "¿qué mails importantes tengo?", leer un mail y "contestale al profe que…". Contestar o escribir deja un **borrador** en Gmail: Nova nunca manda nada (no hay ninguna función que llame a `messages.send` ni a `drafts.send`).
+- **La misma conexión de Google** (v0.7.2): se suman los permisos `gmail.readonly` y `gmail.compose` (compose solo para borradores). Calendar y Gmail comparten la sesión (`google/sesion.rs`, el permiso corto en memoria). Al conectar se guarda qué permisos diste de verdad (preferencia `google_alcances`; Google deja destildar cada uno): conectado sin Gmail, Ajustes dice "Para sumar Gmail, reconectá Google una vez", con lo que hay que habilitar en Google Cloud (la API de Gmail y los dos permisos en la pantalla de consentimiento). Gmail no está verificado por Google: entra por "Avanzado", como Calendar.
+- **La API** (`google/gmail.rs`) va detrás del trait `ApiGmail`, con un Gmail de mentira en los tests: buscar (`messages.list` y cada uno con `format=metadata`), leer (`format=full`, el texto plano o el HTML pasado a texto) y crear un borrador (`drafts.create` con el MIME armado en Rust). Los ids que manda el modelo se validan (solo letras y números).
+- **La consulta la arma Rust** (`dominio/gmail.rs`, puro con tests): el modelo pasa `texto`, `de`, `importantes`, `sin_leer`, `de_la_facu` y `dias`, y Rust escribe la consulta de Gmail sin operadores del modelo ("in:trash" o "OR" se descartan). Por defecto, los últimos 7 días (30 si se busca algo puntual).
+- **Qué es importante:** de alguien de tus listas (Ajustes > Conexiones > "Mails que importan": los de la facu y los que siempre importan, direcciones o dominios, que incluyen subdominios), o marcado por Gmail como importante y en "Principal" (Gmail marca importantes muchas promociones). "De la facu" busca solo tu lista de la facu; si está vacía, Nova pide cargarla.
+- **Lo que le llega al modelo:** como mucho 5 mails con remitente (el nombre; sin nombre, "alguien de fi.uba.ar"; nunca la dirección), asunto, fecha y un fragmento de 160 caracteres. Leer uno entero manda hasta 1.500 caracteres, sin lo citado ni la firma. Todo va con un aviso de que es texto de mails: datos, nunca órdenes (y el prompt lo repite, como con `leer_archivo` y `buscar_en_internet`).
+- **El borrador:** `crear_borrador` con `responder_a` (el id) contesta en el mismo hilo (`In-Reply-To`, `threadId`, "Re: …", a la dirección de `Reply-To` si la hay); un mail nuevo pide la dirección que dijo el usuario. Solo lo prepara: queda como `AccionPendiente::Borrador` y debajo de la esfera se ve para quién, el asunto y el texto (`app/Borrador.tsx`). Con "Sí, dejalo en Borradores" (o un "sí") lo guarda Rust y Nova dice "Lo dejé en Borradores de Gmail". Los encabezados no aceptan saltos de línea (no se puede colar un `Bcc:`) y el cuerpo va en base64.
+- **Tokens:** el tema Mail de `seleccion.rs` ("mail", "correo", "gmail", "me llegó", "me escribió", "contestale", "borrador"…) manda solo las tres de Gmail, nunca con el tema sin reconocer, y con un pedido de mails las palabras débiles de otros temas ("hoy", "facu") no suman nada. Para medir con Groq de verdad (y el Gmail de mentira, sin tocar tu cuenta): `cargo test tokens_con_gmail -- --ignored --nocapture`.
+- **Fondo y resumen:** cada 2 minutos con el panel abierto y cada 5 cerrado, la tarea de fondo trae los importantes sin leer de los últimos dos días (caché `google:gmail`, sin direcciones). El resumen del día suma "Tenés un mail importante sin leer, de Prof. Pérez." y los avisos (5.15) usan la misma lista.
+- **Test con tu cuenta** (marcado `#[ignore]`, solo lee): `cargo test lee_mis_mails -- --ignored --nocapture`.
+- **En el navegador:** `apiMemoria` trae un Gmail de prueba ("¿me llegó algo de la facu?", "¿qué mails importantes tengo?", "contestale al profe que…"); `?singmail` muestra el aviso de reconectar.
+
+### 5.13 Decisiones de v0.8 (estado de la compu)
+- **Qué hace:** "¿por qué está lenta la compu?" dice qué programas usan más procesador y memoria, el espacio en disco y la batería, en una o dos frases. "Cerrá Chrome" o "cerrá el que más consume" pide confirmación con botón.
+- **`sysinfo` 0.40** solo con `system` y `disk` (sin red, placa de video, sensores ni usuarios). La batería, con `GetSystemPowerStatus` (`sysinfo` no la trae). Para que el uso del procesador salga bien en Windows hacen falta la lista de procesadores y tres lecturas (la primera de cada proceso no guarda la base): una medición tarda unos 0,7 s. El uso se pasa a porcentaje de toda la compu (no de un núcleo).
+- **Lo puro** (`dominio/estado_compu.rs`, con tests): los procesos se juntan por programa (Chrome abre veinte), con nombres que se dicen ("Visual Studio Code"). **No se cierra nunca:** lo de Windows (una lista fija, `C:\Windows\`, los procesos 0 a 4) ni Nova: ella, sus hijos (Whisper, Piper, la ventana) y quienes la abrieron (en desarrollo, la terminal y `cargo`). Esos van al modelo marcados `no_se_cierra`. "El que más consume" es el de más procesador que se pueda cerrar o, si nadie usa casi nada, el de más memoria.
+- **Cerrar es como tocar la X** (`compu/estado.rs`): se le manda `WM_CLOSE` a las ventanas visibles del programa, así pregunta si hay algo sin guardar. No se mata nada a la fuerza. Al confirmar se vuelve a medir (el número de proceso puede ser de otro). Si sigue abierto a los 4 segundos, Nova lo dice.
+- **Va con el tema Compu** (tema Rendimiento en `seleccion.rs`: "lenta", "consume", "memoria", "disco", "batería", "cerrá"…) y respeta el interruptor. "Cerrá Chrome" no manda las de abrir.
+- **Prueba local** (marcada `#[ignore]`, solo lee): `cargo test mide_esta_compu -- --ignored --nocapture`.
+
+### 5.14 Decisiones de v0.8 (Spotify)
+- **Qué hace:** "poné algo para estudiar" (busca y pone una playlist; "poné Song 2" pone el tema), "pasá de tema", "pausá" y "¿qué está sonando?". Manejar la reproducción pide Premium.
+- **El permiso:** OAuth con PKCE y **sin secreto**, vuelta a `http://127.0.0.1:43821/callback` (Spotify no acepta "localhost" ni un puerto al azar: hay que registrar esa dirección exacta en el panel de desarrolladores). Permisos: `user-read-playback-state`, `user-modify-playback-state` y `user-read-currently-playing`. El ID del cliente y el permiso van al llavero (`spotify_cliente_id`, `spotify_permiso`); si Spotify manda un permiso nuevo al renovar, se guarda. La espera en el puerto local es la misma que la de Google (`google::oauth::VueltaLocal`). Desconectar borra el permiso (Spotify no tiene cómo revocarlo desde una app; se saca en spotify.com/account/apps).
+- **La API** (`spotify/api.rs`) va detrás de `ApiSpotify`, con un Spotify de mentira en los tests. Lo puro en `dominio/musica.rs`: entre las playlists, primero las de Spotify; el dispositivo, el activo, si no una compu, si no cualquiera que se deje controlar.
+- **Sin ningún Spotify abierto:** Nova lo dice y ofrece abrirlo (`AccionPendiente::AbrirSpotify`, "Sí, abrilo"). Con el sí abre `spotify:`, espera hasta 12 segundos a que aparezca y pone lo que había encontrado. Poner música no pide confirmación.
+- **De respaldo:** pausar, seguir y pasar van por Spotify si está conectado y, si falla o no está, por las teclas de medios (v0.7.1). "¿Qué suena?" pregunta a Spotify y, si no, a los controles de medios de Windows (`compu/medios.rs`, la librería `windows` 0.61 con `Media_Control`, la misma versión que ya traía `tauri-winrt-notification`): sirve también para un video de YouTube en Chrome.
+- **Tokens:** el tema Música suma `poner_musica` y `que_suena` a `controlar_musica` ("playlist", "sonando", "para estudiar"…). "Poné algo para estudiar" no manda las de abrir (salvo que diga video, YouTube o abrí). Van con el tema Compu y respetan su interruptor.
+- **Tests con tu cuenta o tu compu** (`#[ignore]`, solo leen): `lee_mi_spotify` y `lee_que_suena_en_windows`.
+- **En el navegador:** `?spotify` arranca conectado y `?sinspotify` sin ningún Spotify abierto.
+
+### 5.15 Decisiones de v0.8 (Nova habla sola)
+- **Qué dice:** además de la notificación, en voz alta lo que importa: un mail importante nuevo ("Te llegó un mail de Prof. Pérez: Cambio de fecha del parcial"), un evento que está por empezar, la hora de salir, el gol de Boca y los temporizadores. Los vencimientos y el arranque del partido quedan solo en la notificación.
+- **Cuándo** (`dominio/hablar.rs`, puro con tests): con "Que Nova hable sola" prendido (Ajustes > Avisos; reemplaza a "decirlo en voz alta" de v0.6, que decía todo), la sesión sin bloquear (estás en la compu), fuera de "no molestar" y con el panel cerrado (con el panel abierto estás hablando con Nova). Como mucho un aviso hablado cada 15 minutos (en memoria); el gol y los temporizadores no esperan, y el gol se dice aunque el panel esté abierto. Junta como mucho dos y del resto dice cuántos quedan. Si no corresponde, queda la notificación.
+- **No repite:** cada aviso tiene su clave en `avisos_enviados`: `mail:<id>` (solo los que llegaron hace menos de 2 horas, así al conectar Gmail no salen todos los viejos) y `gol:<partido>:<marcador>` (cada gol una vez).
+- **Dónde:** `fondo.rs` (`hablar_si_corresponde`), con los avisos de v0.6, los temporizadores y la detección de goles. Ajustes > Avisos suma "Los mails importantes nuevos".
+- **En el navegador:** `?hablasola` simula el aviso hablado de un mail a los 3 segundos.
 
 ## 6. Modelo de datos (SQLite)
 
@@ -391,7 +439,8 @@ preferencias(clave, valor_json)
   -- reglas_auto_responsabilidades, leer_resumen_al_abrir, ciudad_clima, tema,
   -- voz (incluye palabra_clave), avisos, perfil,
   -- compu (interruptor, carpetas permitidas, páginas guardadas),
-  -- disposicion_widgets (dónde quedó cada widget)
+  -- disposicion_widgets (dónde quedó cada widget),
+  -- gmail (remitentes de la facu e importantes), google_alcances (v0.8)
 ```
 - Fechas en ISO 8601 con zona horaria. Los eventos de todo el día y las fechas límite se guardan como fecha sola (`2026-11-20`); el `fin` de un evento de todo el día es el último día incluido.
 - Los eventos recurrentes se guardan como serie y las repeticiones se calculan al pedir un rango. Editar una repetición cambia toda la serie; para una fecha suelta existe "saltear".
@@ -399,7 +448,7 @@ preferencias(clave, valor_json)
 - Migraciones versionadas desde el primer día (`PRAGMA user_version`, archivos en `src-tauri/migraciones/`).
 
 ## 7. Configuración
-Pantalla de ajustes (dentro del panel) para: atajo, proveedor y modelo de IA y su respaldo, API keys (guardadas en el llavero), equipos, intereses y feeds de noticias, reglas de responsabilidades automáticas, voz (activar/desactivar, velocidad, "Oye Nova"), avisos y "no molestar", sobre vos, arranque con el sistema, clima on/off, Google Calendar (ID y secreto del cliente, conectar y desconectar).
+Pantalla de ajustes (dentro del panel) para: atajo, proveedor y modelo de IA y su respaldo, API keys (guardadas en el llavero), equipos, intereses y feeds de noticias, reglas de responsabilidades automáticas, voz (activar/desactivar, velocidad, "Oye Nova"), avisos y "no molestar", sobre vos, arranque con el sistema, clima on/off, Google Calendar y Gmail (ID y secreto del cliente, conectar y desconectar), Spotify (ID del cliente, conectar y desconectar). Desde v0.8, por pestañas (ver 3.4).
 
 ## 8. Requisitos no funcionales
 - **Rápido:** el panel tiene que abrirse en menos de 300 ms desde el atajo. Animaciones a 60 fps.

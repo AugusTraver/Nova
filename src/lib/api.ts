@@ -6,6 +6,8 @@ import { enTauri } from "../app/puenteTauri";
 import { crearApiMemoria } from "../mocks/apiMemoria";
 import type {
   Ajustes,
+  AjustesGmail,
+  VistaSpotify,
   AjustesClima,
   AjustesIa,
   AjustesNoticias,
@@ -150,6 +152,17 @@ export interface Api {
   desactivarVoz(): Promise<void>;
   pausarEscucha(): Promise<void>;
   reanudarEscucha(): Promise<void>;
+  /** Ajustes se abrió o se cerró: mientras está abierto, Nova no escucha (v0.8). */
+  pausaPorAjustes(abierto: boolean): Promise<void>;
+  /** Spotify (v0.8): conectar con PKCE; el ID del cliente va al llavero. */
+  obtenerSpotify(): Promise<VistaSpotify>;
+  guardarClienteSpotify(id: string): Promise<VistaSpotify>;
+  conectarSpotify(): Promise<VistaSpotify>;
+  cancelarConexionSpotify(): Promise<void>;
+  desconectarSpotify(): Promise<VistaSpotify>;
+  /** Gmail (v0.8): los remitentes de la facu y los importantes. */
+  obtenerAjustesGmail(): Promise<AjustesGmail>;
+  guardarAjustesGmail(ajustes: AjustesGmail): Promise<AjustesGmail>;
   esperarRespuesta(): Promise<void>;
   hablar(texto: string): Promise<void>;
   callar(): Promise<void>;
@@ -248,6 +261,14 @@ const apiTauri: Api = {
   desactivarVoz: () => invoke("desactivar_voz"),
   pausarEscucha: () => invoke("pausar_escucha"),
   reanudarEscucha: () => invoke("reanudar_escucha"),
+  pausaPorAjustes: (abierto) => invoke("pausa_por_ajustes", { abierto }),
+  obtenerSpotify: () => invoke("obtener_spotify"),
+  guardarClienteSpotify: (id) => invoke("guardar_cliente_spotify", { id }),
+  conectarSpotify: () => invoke("conectar_spotify"),
+  cancelarConexionSpotify: () => invoke("cancelar_conexion_spotify"),
+  desconectarSpotify: () => invoke("desconectar_spotify"),
+  obtenerAjustesGmail: () => invoke("obtener_ajustes_gmail"),
+  guardarAjustesGmail: (ajustes) => invoke("guardar_ajustes_gmail", { ajustes }),
   esperarRespuesta: () => invoke("esperar_respuesta"),
   hablar: (texto) => invoke("hablar", { texto }),
   callar: () => invoke("callar"),

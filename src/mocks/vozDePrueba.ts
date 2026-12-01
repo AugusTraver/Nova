@@ -27,6 +27,8 @@ let modelosListos = !sinModelos;
 let activa = false;
 let animacion: number | undefined;
 let finDeHabla: number | undefined;
+/** Ajustes abierto: no escucha (v0.8). */
+let enAjustes = false;
 
 function animar(fuente: "mic" | "voz") {
   window.cancelAnimationFrame(animacion ?? 0);
@@ -43,6 +45,11 @@ function animar(fuente: "mic" | "voz") {
 function escuchar() {
   if (!activa || !ajustes.activada) return;
   if (!modelosListos) return useVoz.getState().ponerEstado("sin_modelos", null);
+  if (enAjustes) {
+    window.cancelAnimationFrame(animacion ?? 0);
+    nivelVoz.valor = 0;
+    return useVoz.getState().ponerEstado("pausada", null);
+  }
   useVoz.getState().ponerEstado("escuchando", null);
   animar("mic");
 }
@@ -94,6 +101,7 @@ export const vozDePrueba = {
   },
   desactivar: async () => {
     activa = false;
+    enAjustes = false;
     window.cancelAnimationFrame(animacion ?? 0);
     nivelVoz.valor = 0;
     useVoz.getState().ponerEstado("apagada", null);
@@ -102,6 +110,10 @@ export const vozDePrueba = {
     if (activa && ajustes.activada && modelosListos) useVoz.getState().ponerEstado("pausada", null);
   },
   reanudar: async () => escuchar(),
+  pausaAjustes: async (abierto: boolean) => {
+    enAjustes = abierto;
+    escuchar();
+  },
   esperar: async () => {
     if (activa) useVoz.getState().ponerEstado("pensando", null);
   },

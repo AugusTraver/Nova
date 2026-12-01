@@ -10,6 +10,7 @@ const conectado: VistaGoogle = {
   conectando: false,
   error: null,
   sincronizadoEn: "2026-11-17T13:58:00-03:00",
+  gmail: true,
   primeraVez: null,
 };
 

@@ -71,6 +71,16 @@ pub fn disposicion(conexion: &Connection) -> Resultado<crate::dominio::disposici
     Ok(leer(conexion, DISPOSICION)?.unwrap_or_default())
 }
 
+/// Gmail (v0.8): los remitentes de la facu y los que siempre importan.
+pub const GMAIL: &str = "gmail";
+/// Los permisos que dio Google al conectar (separados por espacios), para
+/// saber si incluyen Gmail sin preguntarle a Google.
+pub const GOOGLE_ALCANCES: &str = "google_alcances";
+
+pub fn gmail(conexion: &Connection) -> Resultado<crate::dominio::gmail::AjustesGmail> {
+    Ok(leer(conexion, GMAIL)?.unwrap_or_default())
+}
+
 pub fn ajustes_ia(conexion: &Connection) -> Resultado<crate::asistente::proveedor::AjustesIa> {
     Ok(leer(conexion, IA)?.unwrap_or_default())
 }

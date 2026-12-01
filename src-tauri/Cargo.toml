@@ -45,6 +45,9 @@ livekit-wakeword = "0.2"
 # bytes al azar). Las dos ya venían adentro de otras librerías.
 sha2 = "0.10"
 getrandom = "0.3"
+# Estado de la compu (v0.8): procesos, memoria y disco. Sin lo que no se usa
+# (red, placa de video, sensores, usuarios).
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
 
 
 # Compilar más rápido en desarrollo: de Nova solo se guardan las líneas (los
@@ -91,6 +94,9 @@ strip = true
 windows-native-keyring-store = "1"
 # Avisos de Windows que abren el panel al tocarlos (v0.6).
 tauri-winrt-notification = "0.7"
+# "¿Qué suena?" con los controles de medios de Windows (v0.8). Es la misma
+# versión que ya trae tauri-winrt-notification: no se baja otra.
+windows = { version = "0.61", features = ["Media_Control", "Foundation"] }
 # Saber si la sesión está bloqueada o la compu va a batería (pausar "Oye Nova").
 # v0.7.1: carpetas conocidas, abrir cosas y la Papelera (Shell), CoTaskMemFree
 # (Com) y las teclas de medios (KeyboardAndMouse).
@@ -101,6 +107,8 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Com",
     "Win32_UI_Shell",
     "Win32_UI_Input_KeyboardAndMouse",
+    # v0.8: cerrar un programa como con la X (EnumWindows, WM_CLOSE).
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [dev-dependencies]
