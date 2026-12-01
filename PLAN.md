@@ -162,7 +162,7 @@ Acá Nova solo **abre** cosas: no lee la página ni contesta con lo que dice. Es
 
 **Terminado cuando:** abro Ajustes y está por pestañas sin que Nova me escuche, le pregunto por voz si me llegó algo de la facu y me contesta con mis mails, me avisa sola de un mail importante, me dice qué programa está frenando la compu y pone música en Spotify.
 
-**Estado:** implementada (detalle en SPEC 3.4 y 5.12 a 5.15). Falta la prueba con las cuentas reales: reconectar Google con Gmail, cargar el ID del cliente de Spotify y probar el criterio de arriba.
+**Estado:** terminada (detalle en SPEC 3.4 y 5.12 a 5.15). Probada con las cuentas reales.
 
 ## v0.9 — Instalable y de todos los días
 **Objetivo:** que Nova se instale y aguante el uso diario sin abrir la terminal.
