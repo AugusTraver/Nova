@@ -18,6 +18,7 @@ describe("textoDelSi", () => {
     expect(textoDelSi("¿Borro «Dentista» del jueves 19 de noviembre a las 16:00?", null)).toBe("Sí, borralo");
     expect(textoDelSi("No encontré nada confiable. ¿Lo busco en el navegador?", null)).toBe("Sí, buscalo");
     expect(textoDelSi("¿Dejo este borrador para Prof. Pérez en Gmail?", null)).toBe("Sí, dejalo en Borradores");
+    expect(textoDelSi("¿Cierro Chrome? Si tenés algo sin guardar, te va a preguntar.", null)).toBe("Sí, cerralo");
     expect(textoDelSi("¿Cambio notas.txt así?", { archivo: "notas.txt", carpeta: "Documentos", accion: "cambiar", lineas: [], mas: 0, nota: null })).toBe(
       "Sí, cambialo",
     );

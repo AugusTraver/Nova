@@ -4,6 +4,7 @@ pub mod avisos;
 pub mod busqueda;
 pub mod compu;
 pub mod disposicion;
+pub mod estado_compu;
 pub mod fechas_relativas;
 pub mod futbol;
 pub mod gmail;

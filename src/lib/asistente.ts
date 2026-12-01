@@ -27,6 +27,8 @@ const PASOS: Record<string, string> = {
   // Internet (v0.7.4)
   buscar_en_internet: "Buscando en internet…",
   buscar_mails: "Mirando tus mails…",
+  estado_compu: "Mirando cómo anda la compu…",
+  cerrar_programa: "Buscando el programa…",
   leer_mail: "Leyendo el mail…",
   crear_borrador: "Escribiendo el borrador…",
   consultar_formacion: "Mirando la formación…",
@@ -51,6 +53,7 @@ export function textoDelSi(pregunta: string, cambio: VistaCambio | null): string
   if (pregunta.endsWith("en el navegador?")) return "Sí, buscalo";
   if (pregunta.startsWith("¿Borro")) return "Sí, borralo";
   if (pregunta.startsWith("¿Dejo este borrador")) return "Sí, dejalo en Borradores";
+  if (pregunta.startsWith("¿Cierro")) return "Sí, cerralo";
   return "Sí";
 }
 

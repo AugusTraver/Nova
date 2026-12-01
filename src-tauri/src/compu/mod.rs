@@ -10,6 +10,7 @@
 //! una herramienta con argumentos que Rust valida.
 
 pub mod archivos;
+pub mod estado;
 pub mod herramientas;
 pub mod programas;
 pub mod sistema;
@@ -110,6 +111,10 @@ impl AjustesCompu {
 pub trait Manos: Send + Sync {
     fn abrir(&self, objetivo: &OsStr, argumento: Option<&Path>) -> Result<(), String>;
     fn apretar(&self, tecla: TeclaMedios, veces: u8) -> Result<(), String>;
+    /// Procesos, memoria, disco y batería (v0.8).
+    fn medir(&self) -> Result<crate::dominio::estado_compu::Medicion, String>;
+    /// Cierra esos procesos como con la X. `true` si se cerraron.
+    fn cerrar(&self, pids: &[u32]) -> Result<bool, String>;
 }
 
 pub struct ManosReales;
@@ -121,6 +126,14 @@ impl Manos for ManosReales {
 
     fn apretar(&self, tecla: TeclaMedios, veces: u8) -> Result<(), String> {
         sistema::apretar(tecla, veces)
+    }
+
+    fn medir(&self) -> Result<crate::dominio::estado_compu::Medicion, String> {
+        estado::medir()
+    }
+
+    fn cerrar(&self, pids: &[u32]) -> Result<bool, String> {
+        estado::cerrar(pids)
     }
 }
 
@@ -164,9 +177,10 @@ impl Compu {
 pub mod prueba {
     use super::*;
 
-    /// Anota lo que se le pide en vez de hacerlo.
+    /// Anota lo que se le pide en vez de hacerlo. El segundo campo es la
+    /// "compu" que devuelve `medir`.
     #[derive(Clone, Default)]
-    pub struct ManosDePrueba(pub Arc<Mutex<Vec<String>>>);
+    pub struct ManosDePrueba(pub Arc<Mutex<Vec<String>>>, pub Arc<Mutex<crate::dominio::estado_compu::Medicion>>);
 
     impl Manos for ManosDePrueba {
         fn abrir(&self, objetivo: &OsStr, argumento: Option<&Path>) -> Result<(), String> {
@@ -178,6 +192,15 @@ pub mod prueba {
         fn apretar(&self, tecla: TeclaMedios, veces: u8) -> Result<(), String> {
             self.0.lock().unwrap().push(format!("tecla {tecla:?} x{veces}"));
             Ok(())
+        }
+
+        fn medir(&self) -> Result<crate::dominio::estado_compu::Medicion, String> {
+            Ok(self.1.lock().unwrap().clone())
+        }
+
+        fn cerrar(&self, pids: &[u32]) -> Result<bool, String> {
+            self.0.lock().unwrap().push(format!("cerrar {pids:?}"));
+            Ok(true)
         }
     }
 

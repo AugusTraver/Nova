@@ -102,6 +102,8 @@ export function crearApiMemoria(): Api {
   let ajustesGmail: AjustesGmail = { facu: ["fi.uba.ar"], importantes: [] };
   /** Un borrador de Gmail esperando el "sí" (v0.8). */
   let borradorPendiente: VistaBorrador | null = null;
+  /** Un programa esperando el "sí" para cerrarse (v0.8). */
+  let cierrePendiente: string | null = null;
   let cancelarConexion = false;
 
   if (parametrosCalendar.has("calendar")) {
@@ -210,6 +212,12 @@ export function crearApiMemoria(): Api {
   let busquedaPendiente: string | null = null;
 
   function confirmar(aceptar: boolean): Turno {
+    if (cierrePendiente !== null) {
+      const programa = cierrePendiente;
+      cierrePendiente = null;
+      if (!aceptar) return { respuesta: "Dale, lo dejo abierto.", confirmacion: null, cambio: null };
+      return { respuesta: `Listo, cerré ${programa} (de prueba: en el navegador no cierra nada).`, confirmacion: null, cambio: null };
+    }
     if (borradorPendiente !== null) {
       borradorPendiente = null;
       if (!aceptar) return { respuesta: "Dale, no toco nada.", confirmacion: null, cambio: null };
@@ -358,6 +366,23 @@ export function crearApiMemoria(): Api {
       await pausa(500);
       return { respuesta, confirmacion: null, cambio: null };
     };
+    // Estado de la compu (v0.8).
+    if (/(lent[ao]|trabad|consum|bater[ií]a|espacio|disco)/.test(t) && !/cerr/.test(t)) {
+      return hecho(
+        "estado_compu",
+        "Chrome se está comiendo el 35% del procesador y casi 2 GB de memoria; el disco está bien, con 66 GB libres. ¿Lo cierro? (de prueba)",
+      );
+    }
+    if (/\bcerr[aá]/.test(t)) {
+      alProgreso({ tipo: "herramienta", nombre: "cerrar_programa" });
+      await pausa(500);
+      if (/(nova|windows|explorador)/.test(t)) {
+        return { respuesta: "Eso es de Windows o de Nova: no lo cierro.", confirmacion: null, cambio: null };
+      }
+      cierrePendiente = /spotify/.test(t) ? "Spotify" : "Chrome";
+      const pregunta = `¿Cierro ${cierrePendiente}? Si tenés algo sin guardar, te va a preguntar.`;
+      return { respuesta: pregunta, confirmacion: pregunta, cambio: null };
+    }
     const preguntar = async (herramienta: string, despues: string, accion: VistaCambio["accion"], pregunta: string, dicho: string) => {
       alProgreso({ tipo: "herramienta", nombre: herramienta });
       await pausa(500);
@@ -429,13 +454,15 @@ export function crearApiMemoria(): Api {
     alProgreso({ tipo: "pensando" });
     await pausa(900);
     const t = texto.toLowerCase().trim();
-    const hayPendiente = pendiente !== null || archivoPendiente !== null || busquedaPendiente !== null || borradorPendiente !== null;
+    const hayPendiente =
+      pendiente !== null || archivoPendiente !== null || busquedaPendiente !== null || borradorPendiente !== null || cierrePendiente !== null;
     if (hayPendiente && /^(s[ií]|dale|ok)\b/.test(t)) return confirmar(true);
     if (hayPendiente && /^no\b/.test(t)) return confirmar(false);
     pendiente = null;
     archivoPendiente = null;
     busquedaPendiente = null;
     borradorPendiente = null;
+    cierrePendiente = null;
     const deGmail = await gmailDePrueba(t, alProgreso);
     if (deGmail) return deGmail;
     const deInternet = await busquedaDePrueba(t, alProgreso);

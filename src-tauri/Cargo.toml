@@ -45,6 +45,9 @@ livekit-wakeword = "0.2"
 # bytes al azar). Las dos ya venían adentro de otras librerías.
 sha2 = "0.10"
 getrandom = "0.3"
+# Estado de la compu (v0.8): procesos, memoria y disco. Sin lo que no se usa
+# (red, placa de video, sensores, usuarios).
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
 
 
 # Compilar más rápido en desarrollo: de Nova solo se guardan las líneas (los
@@ -101,6 +104,8 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Com",
     "Win32_UI_Shell",
     "Win32_UI_Input_KeyboardAndMouse",
+    # v0.8: cerrar un programa como con la X (EnumWindows, WM_CLOSE).
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [dev-dependencies]

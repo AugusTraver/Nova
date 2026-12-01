@@ -25,7 +25,7 @@
 use std::path::Path;
 
 use crate::busqueda::herramientas::{BUSCAR, FORMACION};
-use crate::compu::herramientas::{ABRIR, ARCHIVOS, MUSICA};
+use crate::compu::herramientas::{ABRIR, ARCHIVOS, MUSICA, SISTEMA};
 use crate::google::mails::TODAS as GMAIL;
 use crate::dominio::compu::se_puede_abrir_con_programa;
 use crate::dominio::lenguaje::normalizar;
@@ -50,6 +50,8 @@ enum Tema {
     Formacion,
     /// v0.8: buscar y leer mails, y dejar borradores.
     Mail,
+    /// v0.8: cómo anda la compu y cerrar programas.
+    Rendimiento,
 }
 
 impl Tema {
@@ -58,7 +60,7 @@ impl Tema {
     #[cfg(test)]
     const DE_SIEMPRE: [Tema; 6] =
         [Tema::Agenda, Tema::Responsabilidades, Tema::Materias, Tema::Futbol, Tema::Noticias, Tema::Resumen];
-    const TODOS: [Tema; 13] = [
+    const TODOS: [Tema; 14] = [
         Tema::Agenda,
         Tema::Responsabilidades,
         Tema::Materias,
@@ -72,10 +74,11 @@ impl Tema {
         Tema::Internet,
         Tema::Formacion,
         Tema::Mail,
+        Tema::Rendimiento,
     ];
 
     fn es_de_la_compu(self) -> bool {
-        matches!(self, Tema::Compu | Tema::Archivos | Tema::Musica)
+        matches!(self, Tema::Compu | Tema::Archivos | Tema::Musica | Tema::Rendimiento)
     }
 
     fn herramientas(self) -> &'static [&'static str] {
@@ -93,6 +96,7 @@ impl Tema {
             Tema::Internet => &[BUSCAR],
             Tema::Formacion => &[FORMACION],
             Tema::Mail => &GMAIL,
+            Tema::Rendimiento => &SISTEMA,
         }
     }
 
@@ -151,6 +155,11 @@ impl Tema {
                 "mail", "mails", "email*", "e mail", "correo*", "gmail", "inbox", "bandeja de entrada", "borrador*",
                 "me llego", "me llegaron", "llego algo", "llegaron mails", "me escribio", "me escribieron",
                 "me contesto", "me respondio", "contestale", "contestales", "respondele", "respondeles", "escribile",
+            ],
+            Tema::Rendimiento => &[
+                "lenta", "lento", "lentisima", "trabada", "trabado", "colgada", "colgado", "tildada", "tildado",
+                "consum*", "frena*", "ram", "cpu", "procesador", "memoria", "disco", "espacio", "bateria", "rendimiento",
+                "cerra", "cerrame", "cerrar", "cerralo", "cerrala", "matalo", "matala",
             ],
         }
     }
@@ -232,6 +241,11 @@ fn temas(texto: &str) -> Vec<Tema> {
     // Una débil de la compu ("subí", "siguiente") solo cuenta si ya hay otra
     // de la compu; una débil de los otros temas, solo si no la hay.
     let mut debiles: Vec<Tema> = debiles.filter(|t| t.es_de_la_compu() == de_la_compu).collect();
+    // "Cerrá Chrome" no es abrir Chrome: sin "abrí" no van las de abrir.
+    let abre = Tema::coincide(&["abri", "abrime", "abrir", "abre", "pone", "poneme", "pon", "reproduc*", "busca*"], &palabras, &frase);
+    if fuertes.contains(&Tema::Rendimiento) && !abre {
+        fuertes.retain(|t| *t != Tema::Compu);
+    }
     // "¿Me llegó algo de la facu hoy?" no es de materias ni de la agenda.
     if fuertes.contains(&Tema::Mail) {
         debiles.clear();
@@ -446,6 +460,17 @@ mod tests {
     }
 
     // ---------- v0.8 ----------
+
+    #[test]
+    fn la_compu_lenta_y_cerrar_programas() {
+        assert_eq!(elegidas("¿Por qué está lenta la compu?"), SISTEMA);
+        assert_eq!(elegidas("cerrá Chrome"), SISTEMA);
+        assert_eq!(elegidas("cerrá el que más consume"), SISTEMA);
+        assert_eq!(elegidas("¿cuánto espacio me queda en el disco?"), SISTEMA);
+        assert_eq!(elegidas("¿cuánta batería tengo?"), SISTEMA);
+        // Abrir Chrome sigue siendo abrir.
+        assert_eq!(elegidas("abrí Chrome"), ABRIR);
+    }
 
     #[test]
     fn los_mails_llevan_solo_lo_de_gmail() {

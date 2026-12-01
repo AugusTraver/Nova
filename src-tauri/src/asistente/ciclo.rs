@@ -153,6 +153,7 @@ pub async fn resolver_pendiente(db: &Db, estado: &Asistente, aceptar: bool, avis
             compu::herramientas::aplicar(&estado.compu, db, cambio, ahora).unwrap_or_else(|motivo| motivo)
         }
         (true, AccionPendiente::Borrador(b)) => mails::guardar_borrador(&estado.correo, b).await,
+        (true, AccionPendiente::CerrarPrograma { exe, nombre, .. }) => compu::herramientas::cerrar(&estado.compu, db, exe, nombre),
         (true, _) => {
             let (texto, cambios) = herramientas::ejecutar_pendiente(&mut db.conexion(), &accion)?;
             avisos.cambios(&cambios);
@@ -562,6 +563,60 @@ mod tests {
         let turno = responder(&modelo, &db, &estado, "Sí", &avisos, &ahora()).await.unwrap();
         assert!(turno.respuesta.starts_with("Lo dejé en Borradores"));
         assert_eq!(estado.correo.prueba().borradores.lock().unwrap().len(), 1);
+    }
+
+    // ---------- v0.8: estado de la compu ----------
+
+    #[tokio::test]
+    async fn cerrar_un_programa_espera_el_si_y_no_toca_a_nova() {
+        use crate::dominio::estado_compu::{Medicion, ProcesoCrudo};
+        let db = base_con_analisis();
+        let (compu, manos) = Compu::de_prueba(Vec::new(), std::env::temp_dir().join("nova-copias-de-prueba"));
+        let propio = std::process::id();
+        let proceso = |pid: u32, padre: u32, nombre: &str, cpu: f32| ProcesoCrudo {
+            pid,
+            padre: Some(padre),
+            nombre: nombre.into(),
+            ruta: None,
+            cpu,
+            memoria: 500 * 1_048_576,
+        };
+        *manos.1.lock().unwrap() = Medicion {
+            procesos: vec![proceso(propio, 1, "nova.exe", 50.0), proceso(9001, 1, "chrome.exe", 30.0), proceso(9002, 9001, "chrome.exe", 10.0)],
+            memoria_total: 16 * 1_073_741_824,
+            memoria_usada: 8 * 1_073_741_824,
+            ..Default::default()
+        };
+        let estado = Asistente::new(compu, Red::de_prueba(Ok(Vec::new())), Correo::Prueba(Default::default()));
+        let avisos = Registro::default();
+        let modelo = Guion::nuevo(vec![
+            llama("estado_compu", json!({})),
+            texto("Chrome se está comiendo el procesador. ¿Lo cierro?"),
+            llama("cerrar_programa", json!({ "el_que_mas_consume": true })),
+            texto("¿Cierro Chrome?"),
+            llama("cerrar_programa", json!({ "nombre": "Nova" })),
+            texto("A mí no me puedo cerrar."),
+        ]);
+        let turno = responder(&modelo, &db, &estado, "¿Por qué está lenta la compu?", &avisos, &ahora()).await.unwrap();
+        assert!(turno.confirmacion.is_none());
+        let visto = modelo.recibido.lock().unwrap()[1].iter().find_map(|m| match m {
+            Mensaje::Herramienta { contenido, .. } => Some(contenido.clone()),
+            _ => None,
+        });
+        let visto = visto.unwrap();
+        assert!(visto.contains("\"Chrome\"") && visto.contains("no_se_cierra"), "{visto}");
+
+        // El que más consume es Nova (50%), pero no se ofrece: va Chrome.
+        let turno = responder(&modelo, &db, &estado, "cerrá el que más consume", &avisos, &ahora()).await.unwrap();
+        assert_eq!(turno.confirmacion.as_deref(), Some("¿Cierro Chrome? Si tenés algo sin guardar, te va a preguntar."));
+        assert!(!manos.0.lock().unwrap().iter().any(|m| m.starts_with("cerrar")), "no cierra sin el sí");
+        let turno = responder(&modelo, &db, &estado, "dale", &avisos, &ahora()).await.unwrap();
+        assert_eq!(turno.respuesta, "Listo, cerré Chrome.");
+        assert_eq!(manos.0.lock().unwrap().last().unwrap(), "cerrar [9001, 9002]");
+
+        let turno = responder(&modelo, &db, &estado, "cerrate vos", &avisos, &ahora()).await.unwrap();
+        assert!(turno.confirmacion.is_none());
+        assert_eq!(manos.0.lock().unwrap().iter().filter(|m| m.starts_with("cerrar")).count(), 1);
     }
 
     // ---------- v0.7.4: buscar en internet ----------
