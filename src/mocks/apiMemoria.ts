@@ -23,7 +23,9 @@ import type {
   Responsabilidad,
   TipoProveedor,
   Turno,
+  VistaBorrador,
   VistaGoogle,
+  AjustesGmail,
 } from "../lib/tipos";
 import { LARGO_SOBRE_VOS } from "../lib/tipos";
 import * as externos from "./externos";
@@ -94,7 +96,12 @@ export function crearApiMemoria(): Api {
     error: calendarSinRed ? "Sin conexión con Google Calendar" : null,
     sincronizadoEn: calendarConectado ? new Date(Date.now() - (calendarSinRed ? 3 : 0.1) * 3600_000).toISOString() : null,
     primeraVez: calendarConectado ? { traidos: 2, subidos: 5, juntados: 0, borrados: 0 } : null,
+    // `?singmail`: conectado desde antes de v0.8, falta reconectar.
+    gmail: calendarConectado && !new URLSearchParams(window.location.search).has("singmail"),
   };
+  let ajustesGmail: AjustesGmail = { facu: ["fi.uba.ar"], importantes: [] };
+  /** Un borrador de Gmail esperando el "sí" (v0.8). */
+  let borradorPendiente: VistaBorrador | null = null;
   let cancelarConexion = false;
 
   if (parametrosCalendar.has("calendar")) {
@@ -203,6 +210,11 @@ export function crearApiMemoria(): Api {
   let busquedaPendiente: string | null = null;
 
   function confirmar(aceptar: boolean): Turno {
+    if (borradorPendiente !== null) {
+      borradorPendiente = null;
+      if (!aceptar) return { respuesta: "Dale, no toco nada.", confirmacion: null, cambio: null };
+      return { respuesta: "Lo dejé en Borradores de Gmail. Revisalo y mandalo vos desde ahí (de prueba).", confirmacion: null, cambio: null };
+    }
     if (busquedaPendiente !== null) {
       const consulta = busquedaPendiente;
       busquedaPendiente = null;
@@ -299,6 +311,46 @@ export function crearApiMemoria(): Api {
     return { respuesta, confirmacion: null, cambio: null };
   }
 
+  /**
+   * Gmail en el navegador (v0.8): mails de ejemplo. Entiende "¿me llegó algo
+   * de la facu?", "¿qué mails importantes tengo?" y "contestale al profe que…".
+   */
+  async function gmailDePrueba(t: string, alProgreso: (p: Progreso) => void): Promise<Turno | null> {
+    const esMail = /(\bmails?\b|correo|gmail|me lleg[oó]|me escribi[oó]|contestale|respondele|borrador)/.test(t);
+    if (!esMail) return null;
+    const usar = async (herramienta: string) => {
+      alProgreso({ tipo: "herramienta", nombre: herramienta });
+      await pausa(700);
+      alProgreso({ tipo: "pensando" });
+      await pausa(400);
+    };
+    if (/(contestale|respondele)/.test(t)) {
+      await usar("buscar_mails");
+      await usar("crear_borrador");
+      const que = t.replace(/^.*?(contestale|respondele)( al profe)?( que)?\s*/, "").replace(/[¿?]/g, "") || "gracias, ahí estaré";
+      borradorPendiente = {
+        para: "Prof. Pérez (perez@fi.uba.ar)",
+        asunto: "Re: Cambio de fecha del parcial",
+        texto: `Hola, profe:\n\n${que.charAt(0).toUpperCase()}${que.slice(1)}.\n\nSaludos,\nAugusto`,
+      };
+      const pregunta = "¿Dejo este borrador para Prof. Pérez en Gmail?";
+      return { respuesta: "Te armé el borrador: revisalo.", confirmacion: pregunta, cambio: null, borrador: borradorPendiente };
+    }
+    await usar("buscar_mails");
+    if (/facu/.test(t)) {
+      return {
+        respuesta: "Te escribió el profe Pérez: el parcial de Análisis pasa al jueves 10. Y llegó un aviso del campus por la inscripción a finales (de prueba).",
+        confirmacion: null,
+        cambio: null,
+      };
+    }
+    return {
+      respuesta: "Tenés dos importantes sin leer: el profe Pérez por el parcial y tu mamá preguntando si venís el domingo (de prueba).",
+      confirmacion: null,
+      cambio: null,
+    };
+  }
+
   /** Lo de la compu en el navegador: no abre nada, solo dice qué haría. */
   async function compuDePrueba(t: string, alProgreso: (p: Progreso) => void): Promise<Turno | null> {
     const hecho = async (herramienta: string, respuesta: string): Promise<Turno> => {
@@ -377,12 +429,15 @@ export function crearApiMemoria(): Api {
     alProgreso({ tipo: "pensando" });
     await pausa(900);
     const t = texto.toLowerCase().trim();
-    const hayPendiente = pendiente !== null || archivoPendiente !== null || busquedaPendiente !== null;
+    const hayPendiente = pendiente !== null || archivoPendiente !== null || busquedaPendiente !== null || borradorPendiente !== null;
     if (hayPendiente && /^(s[ií]|dale|ok)\b/.test(t)) return confirmar(true);
     if (hayPendiente && /^no\b/.test(t)) return confirmar(false);
     pendiente = null;
     archivoPendiente = null;
     busquedaPendiente = null;
+    borradorPendiente = null;
+    const deGmail = await gmailDePrueba(t, alProgreso);
+    if (deGmail) return deGmail;
     const deInternet = await busquedaDePrueba(t, alProgreso);
     if (deInternet) return deInternet;
     const deLaCompu = await compuDePrueba(t, alProgreso);
@@ -555,6 +610,14 @@ export function crearApiMemoria(): Api {
         ? esperar("Anda. Este mes usaste 12 de 1.000 créditos (una búsqueda gasta 1).")
         : Promise.reject({ tipo: "validacion", mensaje: "Me falta la key del buscador (va en Ajustes)." }),
     obtenerGoogle: () => esperar(google),
+    obtenerAjustesGmail: () => esperar(ajustesGmail),
+    guardarAjustesGmail: (nuevos) => {
+      const limpiar = (l: string[]) => [...new Set(l.map((e) => e.trim().replace(/^@/, "").toLowerCase()).filter(Boolean))];
+      const malo = [...nuevos.facu, ...nuevos.importantes].find((e) => e.trim() && !/^[^\s@]*@?[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(e.trim()));
+      if (malo) return Promise.reject({ tipo: "validacion", mensaje: `«${malo.trim()}» no parece una dirección ni un dominio (como fi.uba.ar).` });
+      ajustesGmail = { facu: limpiar(nuevos.facu), importantes: limpiar(nuevos.importantes) };
+      return esperar(ajustesGmail);
+    },
     guardarClienteGoogle: (id, secreto) => {
       if (!id.trim() && !secreto.trim()) {
         google = { ...google, tieneCliente: false };
@@ -575,6 +638,7 @@ export function crearApiMemoria(): Api {
       google = {
         ...google,
         conectado: true,
+        gmail: true,
         error: null,
         sincronizadoEn: new Date().toISOString(),
         primeraVez: { traidos: 0, subidos: eventos.length, juntados: 0, borrados: 0 },
@@ -585,7 +649,7 @@ export function crearApiMemoria(): Api {
       cancelarConexion = true;
     },
     desconectarGoogle: () => {
-      google = { ...google, conectado: false, error: null, sincronizadoEn: null, primeraVez: null };
+      google = { ...google, conectado: false, gmail: false, error: null, sincronizadoEn: null, primeraVez: null };
       avisarCambiosLocal(["agenda"]);
       return esperar(google);
     },

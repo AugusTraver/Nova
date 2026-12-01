@@ -24,6 +24,7 @@ import { AjustesAvisos } from "./AjustesAvisos";
 import { AjustesBusqueda } from "./AjustesBusqueda";
 import { AjustesCalendar } from "./AjustesCalendar";
 import { AjustesCompu } from "./AjustesCompu";
+import { AjustesGmail, aLista, type TextoGmail } from "./AjustesGmail";
 import { AjustesInternet } from "./AjustesInternet";
 import { AjustesPerfil } from "./AjustesPerfil";
 import { AjustesVoz } from "./AjustesVoz";
@@ -58,6 +59,7 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
   const [avisos, setAvisos] = useState<TipoAjustesAvisos | null>(null);
   const [compu, setCompu] = useState<VistaAjustesCompu | null>(null);
   const [keyYoutube, setKeyYoutube] = useState<string | null>(null);
+  const [gmail, setGmail] = useState<TextoGmail | null>(null);
   // Los widgets vuelven a su lugar en el momento (no esperan a "Guardar").
   const widgetsMovidos = useDisposicion((s) => Object.keys(s.disposicion).length > 0);
   const restablecerWidgets = useDisposicion((s) => s.restablecer);
@@ -79,6 +81,7 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
     api.obtenerPerfil().then(setPerfil, fallo);
     api.obtenerAvisos().then(setAvisos, fallo);
     api.obtenerAjustesCompu().then(setCompu, fallo);
+    api.obtenerAjustesGmail().then((g) => setGmail({ facu: g.facu.join(", "), importantes: g.importantes.join(", ") }), fallo);
     api.obtenerAjustesIa().then(
       (vista) => {
         setIa(vista.ajustes);
@@ -139,6 +142,7 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
       await api.guardarAjustes(ajustes);
       if (perfil) await api.guardarPerfil(perfil);
       if (avisos) await api.guardarAvisos(avisos);
+      if (gmail) await api.guardarAjustesGmail({ facu: aLista(gmail.facu), importantes: aLista(gmail.importantes) });
       await guardarIa();
       if (compu) {
         // Rust resuelve y valida las carpetas: si una no sirve, el error dice cuál.
@@ -281,6 +285,7 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
       contenido: (
         <>
           <AjustesCalendar />
+          {gmail && <AjustesGmail texto={gmail} alCambiar={setGmail} />}
           <AjustesBusqueda />
         </>
       ),

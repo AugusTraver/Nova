@@ -116,6 +116,25 @@ export interface Turno {
   confirmacion: string | null;
   /** Si lo que espera el "sí" es un cambio de archivo: su antes y después. */
   cambio: VistaCambio | null;
+  /** Si es un borrador de Gmail (v0.8): para quién, el asunto y el texto. Rust siempre lo manda (null si no hay). */
+  borrador?: VistaBorrador | null;
+}
+
+// ---- Gmail (v0.8, ver src-tauri/src/google/mails.rs) ----
+
+/** Un borrador esperando el "sí". Nova nunca manda: queda en Borradores. */
+export interface VistaBorrador {
+  para: string;
+  asunto: string;
+  texto: string;
+}
+
+/** Remitentes que importan: direcciones ("profe@fi.uba.ar") o dominios ("fi.uba.ar"). */
+export interface AjustesGmail {
+  /** Los de la facu ("¿me llegó algo de la facu?"). */
+  facu: string[];
+  /** Los que siempre importan, aunque Gmail no los marque. */
+  importantes: string[];
 }
 
 // ---- Compu (v0.7.1, ver src-tauri/src/compu) ----
@@ -194,6 +213,8 @@ export interface VistaGoogle {
   /** La última vez que sincronizó bien (ISO 8601). */
   sincronizadoEn: string | null;
   primeraVez: ResumenGoogle | null;
+  /** Conectado con el permiso de Gmail (v0.8). Conectado sin esto: hay que reconectar. */
+  gmail: boolean;
 }
 
 /** Buscar en internet (v0.7.4). La key de Tavily nunca sale de Rust. */

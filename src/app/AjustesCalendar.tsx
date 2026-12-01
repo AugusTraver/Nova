@@ -87,10 +87,13 @@ export function AjustesCalendar() {
   return (
     <section className="mt-2 flex flex-col gap-4">
       <div>
-        <h3 className="font-display text-[17px] italic text-tinta-2">Google Calendar</h3>
+        <h3 className="font-display text-[17px] italic text-tinta-2">Google Calendar y Gmail</h3>
         <p className="mt-1 text-[13px] leading-snug text-tinta-3">
           Lo que agendás en Nova aparece en tu Google Calendar, y lo que cargás allá (desde el celular, por ejemplo)
           aparece acá. Las responsabilidades automáticas quedan solo en Nova.
+        </p>
+        <p className="mt-1 text-[13px] leading-snug text-tinta-3">
+          De Gmail, Nova lee tus mails y te deja borradores para que los mandes vos. Nunca manda nada.
         </p>
       </div>
 
@@ -148,12 +151,25 @@ export function AjustesCalendar() {
         </div>
       )}
 
+      {google.conectado && !google.conectando && !google.gmail && (
+        <div className="flex flex-col gap-2">
+          <p className="text-[15px] text-tinta-2">Para sumar Gmail, reconectá Google una vez.</p>
+          <p className="text-[13px] leading-snug text-tinta-3">
+            Antes, en console.cloud.google.com habilitá la API de Gmail y, en Google Auth Platform → Acceso a los datos,
+            sumá los permisos gmail.readonly y gmail.compose. Al aceptar, dejá tildados leer los mails y crear borradores.
+          </p>
+          <BotonTexto tono="principal" className="self-start" disabled={ocupado} onClick={() => void conectar()}>
+            Reconectar con Google
+          </BotonTexto>
+        </div>
+      )}
+
       {google.conectado && !google.conectando && (
         <div className="flex flex-col gap-2">
           {google.primeraVez && <p className="text-[13px] text-tinta-3">{textoPrimeraVez(google.primeraVez)}</p>}
           {preguntando ? (
-            <span className="flex flex-wrap items-baseline gap-3 text-[15px]" role="group" aria-label="¿Desconecto Google Calendar?">
-              <span className="text-tinta-2">¿Desconecto? Tus eventos quedan en los dos lados.</span>
+            <span className="flex flex-wrap items-baseline gap-3 text-[15px]" role="group" aria-label="¿Desconecto Google?">
+              <span className="text-tinta-2">¿Desconecto? Tus eventos quedan en los dos lados y tus mails no se tocan.</span>
               <BotonTexto tono="peligro" className="text-aviso" autoFocus disabled={ocupado} onClick={() => void desconectar()}>
                 Sí, desconectar
               </BotonTexto>

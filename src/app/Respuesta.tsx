@@ -5,6 +5,7 @@ import { usePanel } from "../store/panel";
 import { useVoz } from "../store/voz";
 import { textoDelSi } from "../lib/asistente";
 import { AntesYDespues } from "./AntesYDespues";
+import { Borrador } from "./Borrador";
 
 /**
  * Debajo de la esfera (SPEC 3.2): lo que pediste, qué está haciendo Nova y su
@@ -22,6 +23,7 @@ export function Respuesta() {
   const confirmacion = useAsistente((s) => s.confirmacion);
   const confirmar = useAsistente((s) => s.confirmar);
   const cambio = useAsistente((s) => s.cambio);
+  const borrador = useAsistente((s) => s.borrador);
   const reducido = useReducedMotion();
 
   // Si espera un "sí", se muestra la pregunta exacta que armó Rust (con el
@@ -44,7 +46,7 @@ export function Respuesta() {
   const clave = paso !== null ? "paso" : error !== null ? "error" : texto !== null ? `r:${texto}` : "nada";
   // Con un cambio de archivo, la zona crece para el antes y después (y la
   // barra de texto baja un poco mientras tanto).
-  const conCambio = paso === null && error === null && confirmacion !== null && cambio !== null;
+  const conCambio = paso === null && error === null && confirmacion !== null && (cambio !== null || borrador !== null);
   const aparecer = reducido
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
     : {
@@ -82,7 +84,8 @@ export function Respuesta() {
                 {texto}
               </p>
             )}
-            {conCambio && <AntesYDespues vista={cambio} />}
+            {conCambio && cambio !== null && <AntesYDespues vista={cambio} />}
+            {conCambio && cambio === null && borrador !== null && <Borrador vista={borrador} />}
           </motion.div>
         </AnimatePresence>
       </div>

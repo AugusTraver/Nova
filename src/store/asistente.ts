@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { api, mensajeDelAsistente } from "../lib/api";
 import { DURACION_ERROR_MS, textoDelPaso } from "../lib/asistente";
-import type { Progreso, Turno, VistaCambio } from "../lib/tipos";
+import type { Progreso, Turno, VistaBorrador, VistaCambio } from "../lib/tipos";
 import { usePanel } from "./panel";
 
 interface EstadoAsistente {
@@ -15,6 +15,8 @@ interface EstadoAsistente {
   confirmacion: string | null;
   /** Si lo que espera el "sí" es un cambio de archivo: el antes y después. */
   cambio: VistaCambio | null;
+  /** Si es un borrador de Gmail: para quién y qué dice. */
+  borrador: VistaBorrador | null;
 
   /**
    * Manda un mensaje. Devuelve false si todavía está respondiendo el anterior.
@@ -43,11 +45,11 @@ export const useAsistente = create<EstadoAsistente>()((set, get) => {
 
   async function turno(pedido: string | null, correr: () => Promise<Turno>, porVoz = false) {
     window.clearTimeout(temporizadorError);
-    set({ pedido, paso: "Pensando…", respuesta: null, error: null, confirmacion: null, cambio: null });
+    set({ pedido, paso: "Pensando…", respuesta: null, error: null, confirmacion: null, cambio: null, borrador: null });
     usePanel.getState().ponerEsfera("pensando");
     try {
-      const { respuesta, confirmacion, cambio } = await correr();
-      set({ paso: null, respuesta, confirmacion, cambio });
+      const { respuesta, confirmacion, cambio, borrador } = await correr();
+      set({ paso: null, respuesta, confirmacion, cambio, borrador: borrador ?? null });
       usePanel.getState().ponerEsfera("reposo");
       // Si se lo pediste hablando, contesta hablando (la pregunta de
       // confirmación también: "¿Borro…?" se responde con la voz).
@@ -69,6 +71,7 @@ export const useAsistente = create<EstadoAsistente>()((set, get) => {
     error: null,
     confirmacion: null,
     cambio: null,
+    borrador: null,
 
     enviar(texto, porVoz = false) {
       const limpio = texto.trim();
@@ -79,7 +82,7 @@ export const useAsistente = create<EstadoAsistente>()((set, get) => {
 
     mostrar(texto) {
       if (get().paso !== null) return;
-      set({ pedido: null, respuesta: texto, error: null, confirmacion: null, cambio: null });
+      set({ pedido: null, respuesta: texto, error: null, confirmacion: null, cambio: null, borrador: null });
     },
 
     confirmar(aceptar) {
@@ -96,7 +99,7 @@ export const useAsistente = create<EstadoAsistente>()((set, get) => {
         api.confirmarAccion(false, () => {}).catch((e) => console.error("No se pudo cancelar", e));
       }
       window.clearTimeout(temporizadorError);
-      set({ pedido: null, respuesta: null, error: null, confirmacion: null, cambio: null });
+      set({ pedido: null, respuesta: null, error: null, confirmacion: null, cambio: null, borrador: null });
       usePanel.getState().ponerEsfera("reposo");
     },
   };

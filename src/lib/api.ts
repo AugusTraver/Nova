@@ -6,6 +6,7 @@ import { enTauri } from "../app/puenteTauri";
 import { crearApiMemoria } from "../mocks/apiMemoria";
 import type {
   Ajustes,
+  AjustesGmail,
   AjustesClima,
   AjustesIa,
   AjustesNoticias,
@@ -152,6 +153,9 @@ export interface Api {
   reanudarEscucha(): Promise<void>;
   /** Ajustes se abrió o se cerró: mientras está abierto, Nova no escucha (v0.8). */
   pausaPorAjustes(abierto: boolean): Promise<void>;
+  /** Gmail (v0.8): los remitentes de la facu y los importantes. */
+  obtenerAjustesGmail(): Promise<AjustesGmail>;
+  guardarAjustesGmail(ajustes: AjustesGmail): Promise<AjustesGmail>;
   esperarRespuesta(): Promise<void>;
   hablar(texto: string): Promise<void>;
   callar(): Promise<void>;
@@ -251,6 +255,8 @@ const apiTauri: Api = {
   pausarEscucha: () => invoke("pausar_escucha"),
   reanudarEscucha: () => invoke("reanudar_escucha"),
   pausaPorAjustes: (abierto) => invoke("pausa_por_ajustes", { abierto }),
+  obtenerAjustesGmail: () => invoke("obtener_ajustes_gmail"),
+  guardarAjustesGmail: (ajustes) => invoke("guardar_ajustes_gmail", { ajustes }),
   esperarRespuesta: () => invoke("esperar_respuesta"),
   hablar: (texto) => invoke("hablar", { texto }),
   callar: () => invoke("callar"),
