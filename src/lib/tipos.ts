@@ -547,5 +547,8 @@ export interface AjustesAvisos {
   desde: string;
   hasta: string;
   noMolestarPausaPalabra: boolean;
-  enVoz: boolean;
+  /** v0.8: Nova dice sola lo que importa (si estás en la compu). Reemplaza a "enVoz". */
+  hablarSola: boolean;
+  /** v0.8: avisar los mails importantes nuevos. */
+  mails: boolean;
 }

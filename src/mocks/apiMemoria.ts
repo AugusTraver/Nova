@@ -202,7 +202,8 @@ export function crearApiMemoria(): Api {
     desde: "23:00",
     hasta: "08:00",
     noMolestarPausaPalabra: true,
-    enVoz: false,
+    hablarSola: true,
+    mails: true,
   };
   /** Evento esperando el "sí" para borrarse. */
   let pendiente: Evento | null = null;

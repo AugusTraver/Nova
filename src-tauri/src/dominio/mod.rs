@@ -8,6 +8,7 @@ pub mod estado_compu;
 pub mod fechas_relativas;
 pub mod futbol;
 pub mod gmail;
+pub mod hablar;
 pub mod google;
 pub mod lenguaje;
 pub mod momento;

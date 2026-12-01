@@ -35,8 +35,11 @@ pub struct AjustesAvisos {
     pub hasta: String,
     /// En "no molestar" tampoco escucha "Oye Nova".
     pub no_molestar_pausa_palabra: bool,
-    /// Además de la notificación, Nova lo dice en voz alta.
-    pub en_voz: bool,
+    /// v0.8: Nova dice en voz alta lo que importa, sola (ver `dominio::hablar`).
+    /// Reemplaza a `en_voz` de v0.6, que decía todos los avisos.
+    pub hablar_sola: bool,
+    /// v0.8: avisar los mails importantes nuevos.
+    pub mails: bool,
 }
 
 impl Default for AjustesAvisos {
@@ -53,7 +56,8 @@ impl Default for AjustesAvisos {
             desde: "23:00".into(),
             hasta: "08:00".into(),
             no_molestar_pausa_palabra: true,
-            en_voz: false,
+            hablar_sola: true,
+            mails: true,
         }
     }
 }
@@ -115,6 +119,20 @@ pub struct PartidoProximo {
     pub inicio: DateTime<FixedOffset>,
 }
 
+/// Un mail importante sin leer (v0.8).
+#[derive(Debug, Clone)]
+pub struct MailNuevo {
+    pub id: String,
+    /// "Prof. Pérez" (nunca la dirección).
+    pub de: String,
+    pub asunto: String,
+    pub recibido: DateTime<FixedOffset>,
+}
+
+/// Un mail se avisa si llegó hace menos de esto: al conectar Gmail no salen
+/// avisos de todo lo viejo.
+const HORAS_MAIL_VALE: i64 = 2;
+
 /// Lo que hay para revisar.
 #[derive(Debug, Clone, Default)]
 pub struct Pendientes {
@@ -122,6 +140,7 @@ pub struct Pendientes {
     /// Títulos de lo pendiente que vence hoy.
     pub vencen_hoy: Vec<String>,
     pub partidos: Vec<PartidoProximo>,
+    pub mails: Vec<MailNuevo>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -229,6 +248,15 @@ pub fn que_avisar(
         );
     }
 
+    if ajustes.mails {
+        for m in &pendientes.mails {
+            if m.recibido <= ahora + Duration::minutes(5) && ahora - m.recibido < Duration::hours(HORAS_MAIL_VALE) {
+                let asunto = if m.asunto.trim().is_empty() { "(sin asunto)".to_string() } else { m.asunto.trim().to_string() };
+                agregar(format!("mail:{}", m.id), format!("Mail de {}", m.de), asunto);
+            }
+        }
+    }
+
     if ajustes.partidos {
         for p in &pendientes.partidos {
             if p.inicio <= ahora && ahora < p.inicio + Duration::minutes(MINUTOS_PARTIDO_VALE) {
@@ -243,10 +271,6 @@ pub fn que_avisar(
     avisos
 }
 
-/// Lo que dice Nova si los avisos van también en voz.
-pub fn para_decir(aviso: &Aviso) -> String {
-    format!("{}. {}", aviso.titulo, aviso.cuerpo)
-}
 
 #[cfg(test)]
 mod tests {
@@ -367,6 +391,17 @@ mod tests {
         assert_eq!(claves(&que_avisar(&p, &todo, t("09:00") - Duration::minutes(20), nada_enviado)), ["salir", "evento"]);
         let sin = AjustesAvisos { eventos: false, salir: false, vencimientos: false, ..todo };
         assert!(que_avisar(&p, &sin, t("10:00"), nada_enviado).is_empty());
+    }
+
+    #[test]
+    fn avisa_los_mails_importantes_nuevos() {
+        let mail = |id: &str, hora: &str| MailNuevo { id: id.into(), de: "Prof. Pérez".into(), asunto: "Parcial".into(), recibido: t(hora) };
+        let p = Pendientes { mails: vec![mail("nuevo", "14:30"), mail("viejo", "09:00")], ..Default::default() };
+        let a = AjustesAvisos { no_molestar: false, ..Default::default() };
+        let avisos = que_avisar(&p, &a, t("15:00"), nada_enviado);
+        assert_eq!(avisos, [Aviso { clave: "mail:nuevo".into(), titulo: "Mail de Prof. Pérez".into(), cuerpo: "Parcial".into() }]);
+        assert!(que_avisar(&p, &a, t("15:00"), |c| c == "mail:nuevo").is_empty(), "no repite");
+        assert!(que_avisar(&p, &AjustesAvisos { mails: false, ..a }, t("15:00"), nada_enviado).is_empty());
     }
 
     #[test]

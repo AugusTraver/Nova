@@ -55,6 +55,8 @@ pub struct AvisoGol {
 #[derive(Default)]
 pub struct Fondo {
     timbre: Notify,
+    /// La última vez que Nova habló sola (v0.8): no habla seguido.
+    hablo: std::sync::Mutex<Option<chrono::DateTime<chrono::FixedOffset>>>,
 }
 
 impl Fondo {
@@ -297,6 +299,9 @@ async fn futbol(app: &AppHandle, db: &Db, espn: &ClienteEspn, panel_abierto: boo
                     let goles = logica::goles_nuevos(anterior.as_ref(), &nuevo, equipo.id);
                     if goles > 0 {
                         let _ = app.emit(EVENTO_GOL, AvisoGol { equipo: equipo.clave.into(), goles });
+                        if equipo.clave == "boca" {
+                            avisar_gol(app, db, &nuevo);
+                        }
                     }
                     if logica::termino(anterior.as_ref(), &nuevo) {
                         // Terminó: el resultado y la tabla se piden ya.
@@ -436,31 +441,85 @@ async fn clima(db: &Db, cliente: &ClienteClima) -> bool {
 }
 
 /// Temporizadores vencidos (v0.7.1): los pediste vos, así que avisan aunque
-/// sea "no molestar", y se dicen en voz alta si los avisos van en voz.
+/// sea "no molestar", y se dicen en voz alta si Nova habla sola.
 fn temporizadores(app: &AppHandle, db: &Db) {
     let ahora = Ahora::del_sistema();
     let Some(vencidos) = con_base(db, |c| repo_temporizadores::tomar_vencidos(c, &ahora)) else { return };
     if vencidos.is_empty() {
         return;
     }
-    for t in &vencidos {
-        let aviso = logica_avisos::Aviso { clave: format!("temporizador:{}", t.id), titulo: "Nova te avisa".into(), cuerpo: t.texto.clone() };
-        crate::notificaciones::mostrar(app, &aviso);
+    let avisos: Vec<logica_avisos::Aviso> = vencidos
+        .iter()
+        .map(|t| logica_avisos::Aviso { clave: format!("temporizador:{}", t.id), titulo: "Te aviso".into(), cuerpo: t.texto.clone() })
+        .collect();
+    for aviso in &avisos {
+        crate::notificaciones::mostrar(app, aviso);
     }
+    hablar_si_corresponde(app, db, &avisos);
+}
+
+/// ¡Gol de Boca! (v0.8): notificación y, si corresponde, en voz alta. La
+/// clave lleva el marcador, así cada gol se avisa una vez.
+fn avisar_gol(app: &AppHandle, db: &Db, partido: &Partido) {
+    let ahora = Ahora::del_sistema();
+    let (gl, gv) = (partido.goles_local.unwrap_or(0), partido.goles_visitante.unwrap_or(0));
+    let boca_local = partido.local.id == crate::futbol::BOCA.id;
+    let (boca, rival, nombre_rival) = if boca_local { (gl, gv, &partido.visitante.nombre) } else { (gv, gl, &partido.local.nombre) };
+    let como_va = match boca.cmp(&rival) {
+        std::cmp::Ordering::Greater => format!("Va ganando {boca} a {rival} contra {nombre_rival}"),
+        std::cmp::Ordering::Equal => format!("Van {boca} a {rival} con {nombre_rival}"),
+        std::cmp::Ordering::Less => format!("Va {boca} a {rival} contra {nombre_rival}"),
+    };
+    let aviso = logica_avisos::Aviso { clave: format!("gol:{}:{gl}-{gv}", partido.id), titulo: "¡Gol de Boca!".into(), cuerpo: como_va };
+    let Some((ajustes, nuevo)) = con_base(db, |c| {
+        let ajustes = preferencias::avisos(c)?;
+        let nuevo = !repo_avisos::ya_enviado(c, &aviso.clave)?;
+        if nuevo {
+            repo_avisos::anotar(c, &aviso.clave, &ahora)?;
+        }
+        Ok((ajustes, nuevo))
+    }) else {
+        return;
+    };
+    if !nuevo || !ajustes.partidos || ajustes.en_no_molestar(ahora.momento) {
+        return;
+    }
+    crate::notificaciones::mostrar(app, &aviso);
+    hablar_si_corresponde(app, db, std::slice::from_ref(&aviso));
+}
+
+/// Nova habla sola (v0.8): de los avisos recién mandados, dice lo que
+/// importa si estás en la compu (ver `dominio::hablar`).
+fn hablar_si_corresponde(app: &AppHandle, db: &Db, avisos: &[logica_avisos::Aviso]) {
+    let ahora = Ahora::del_sistema();
     let Some(ajustes) = con_base(db, preferencias::avisos) else { return };
-    if ajustes.en_voz {
-        let voz = app.state::<crate::voz::Voz>();
-        let Some(ajustes_voz) = con_base(db, preferencias::voz) else { return };
-        let texto = vencidos.iter().map(|t| format!("Te aviso: {}.", t.texto)).collect::<Vec<_>>().join(" ");
-        voz.mandar(app, &ajustes_voz, crate::voz::motor::Orden::Hablar(texto));
+    let fondo = app.state::<Fondo>();
+    let mut hablo = fondo.hablo.lock().unwrap_or_else(|e| e.into_inner());
+    let situacion = crate::dominio::hablar::Situacion {
+        hablar_sola: ajustes.hablar_sola,
+        sesion_bloqueada: crate::voz::sistema::sesion_bloqueada(),
+        en_no_molestar: ajustes.en_no_molestar(ahora.momento),
+        panel_abierto: ventana::abierto(app),
+        ultima_vez: *hablo,
+        ahora: ahora.momento,
+    };
+    let Some(texto) = crate::dominio::hablar::que_decir(avisos, &situacion) else { return };
+    let Some(ajustes_voz) = con_base(db, preferencias::voz) else { return };
+    if !ajustes_voz.activada {
+        return;
     }
+    if crate::dominio::hablar::cuenta_para_la_espera(avisos) {
+        *hablo = Some(ahora.momento);
+    }
+    eprintln!("Nova habla sola: {texto}");
+    app.state::<crate::voz::Voz>().mandar(app, &ajustes_voz, crate::voz::motor::Orden::Hablar(texto));
 }
 
 /// Avisos del sistema: lo que toca ahora y no se mandó (v0.6). Cada aviso se
 /// anota antes de mostrarse, así un error no lo repite cada minuto.
 fn avisos(app: &AppHandle, db: &Db) {
     let ahora = Ahora::del_sistema();
-    let Some((ajustes, nuevos)) = con_base(db, |c| {
+    let Some(nuevos) = con_base(db, |c| {
         let ajustes = preferencias::avisos(c)?;
         let pendientes = repo_avisos::pendientes(c, &ahora)?;
         let nuevos = logica_avisos::que_avisar(&pendientes, &ajustes, ahora.momento, |clave| {
@@ -471,17 +530,14 @@ fn avisos(app: &AppHandle, db: &Db) {
             repo_avisos::anotar(c, &aviso.clave, &ahora)?;
         }
         repo_avisos::limpiar(c, &ahora)?;
-        Ok((ajustes, nuevos))
+        Ok(nuevos)
     }) else {
         return;
     };
     for aviso in &nuevos {
         crate::notificaciones::mostrar(app, aviso);
     }
-    if ajustes.en_voz && !nuevos.is_empty() {
-        let voz = app.state::<crate::voz::Voz>();
-        let Some(ajustes_voz) = con_base(db, preferencias::voz) else { return };
-        let texto = nuevos.iter().map(logica_avisos::para_decir).collect::<Vec<_>>().join(" ");
-        voz.mandar(app, &ajustes_voz, crate::voz::motor::Orden::Hablar(texto));
+    if !nuevos.is_empty() {
+        hablar_si_corresponde(app, db, &nuevos);
     }
 }

@@ -4,7 +4,7 @@ use chrono::{DateTime, Duration};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::{Ahora, cache, eventos, responsabilidades, texto_fecha};
-use crate::dominio::avisos::{EventoProximo, PartidoProximo, Pendientes};
+use crate::dominio::avisos::{EventoProximo, MailNuevo, PartidoProximo, Pendientes};
 use crate::dominio::momento::Momento;
 use crate::dominio::texto::EstadoResponsabilidad;
 use crate::error::Resultado;
@@ -55,7 +55,15 @@ pub fn pendientes(conexion: &Connection, ahora: &Ahora) -> Resultado<Pendientes>
             });
         }
     }
-    Ok(Pendientes { eventos, vencen_hoy, partidos })
+    // Los mails importantes sin leer que dejó la tarea de fondo (v0.8).
+    let mails = crate::google::mails::para_el_resumen(conexion)?
+        .into_iter()
+        .filter_map(|m| {
+            let recibido = chrono::TimeZone::timestamp_millis_opt(&zona, m.fecha_ms).single()?;
+            Some(MailNuevo { id: m.id, de: m.de, asunto: m.asunto, recibido })
+        })
+        .collect();
+    Ok(Pendientes { eventos, vencen_hoy, partidos, mails })
 }
 
 /// Una semana alcanza: ninguna ventana de aviso dura más.

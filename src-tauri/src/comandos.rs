@@ -1303,8 +1303,8 @@ mod tests {
         assert_eq!(
             claves(&avisos),
             [
-                "desde", "enVoz", "eventos", "hasta", "horaVencimientos", "minutosAntes", "minutosViaje", "noMolestar",
-                "noMolestarPausaPalabra", "partidos", "salir", "vencimientos"
+                "desde", "eventos", "hablarSola", "hasta", "horaVencimientos", "mails", "minutosAntes", "minutosViaje",
+                "noMolestar", "noMolestarPausaPalabra", "partidos", "salir", "vencimientos"
             ]
         );
 
