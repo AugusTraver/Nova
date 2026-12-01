@@ -857,4 +857,32 @@ mod tests {
         println!("Herramientas: {:?}", avisos.progreso.lock().unwrap());
         assert!(manos.0.lock().unwrap().is_empty(), "no abrió el navegador");
     }
+
+    /// Cuánto gasta Gmail (v0.8) con Groq de verdad y el Gmail de mentira
+    /// (no toca tu cuenta de Google). Tres pedidos por voz, separados 30 s:
+    /// gasta unos 12.000 tokens de Groq.
+    /// `cargo test tokens_con_gmail -- --ignored --nocapture`.
+    #[tokio::test]
+    #[ignore]
+    async fn tokens_con_gmail() {
+        let db = base_con_analisis();
+        preferencias::guardar(&db.conexion(), preferencias::GMAIL, &crate::dominio::gmail::AjustesGmail { facu: vec!["fi.uba.ar".into()], importantes: vec![] }).unwrap();
+        let estado = con_gmail();
+        let cliente = crate::asistente::proveedor::AjustesIa::default()
+            .cliente_de(crate::asistente::proveedor::TipoProveedor::Groq, crate::llavero::leer("groq-api-key").unwrap())
+            .unwrap();
+        let avisos = Registro::default();
+        let pedidos = ["¿Me llegó algo de la facu?", "¿qué mails importantes tengo?", "contestale al profe que voy el jueves"];
+        for (i, pedido) in pedidos.iter().enumerate() {
+            if i > 0 {
+                tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+            }
+            let antes = cliente.tokens_usados();
+            let turno = responder_con(&cliente, &db, &estado, pedido, true, &avisos, &Ahora::del_sistema()).await;
+            let gasto = cliente.tokens_usados() - antes;
+            println!("{gasto:>6} tokens  «{pedido}» → {:?}", turno.map(|t| (t.respuesta, t.confirmacion)));
+        }
+        println!("Herramientas: {:?}", avisos.progreso.lock().unwrap());
+        assert!(estado.correo.prueba().borradores.lock().unwrap().is_empty(), "nunca guarda sin el sí");
+    }
 }
