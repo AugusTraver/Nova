@@ -50,3 +50,14 @@ pub fn borrar(cuenta: &str) -> Resultado<()> {
         Err(e) => Err(error_llavero(e)),
     }
 }
+
+/// v0.9: borra todas las keys de Nova (las que terminan en `.com.nova.app`).
+/// Lo usa el desinstalador cuando tildás "borrar datos"
+/// (`nova.exe --borrar-llavero`). Devuelve cuántas borró.
+pub fn borrar_todo() -> usize {
+    preparar();
+    let patron = format!(r"\.{}$", SERVICIO.replace('.', r"\."));
+    let busqueda = std::collections::HashMap::from([("pattern", patron.as_str())]);
+    let Ok(entradas) = keyring_core::Entry::search(&busqueda) else { return 0 };
+    entradas.iter().filter(|e| e.delete_credential().is_ok()).count()
+}

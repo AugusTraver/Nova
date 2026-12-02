@@ -1,6 +1,6 @@
 [package]
 name = "nova"
-version = "0.1.0"
+version = "0.9.0"
 description = "Panel personal con asistente de IA"
 authors = ["AugusTraver"]
 edition = "2024"

@@ -31,6 +31,11 @@ use crate::asistente::ciclo::Asistente;
 use crate::db::Db;
 use crate::repos::{Ahora, automaticas, preferencias};
 
+/// Lo llama `main.rs` con `--borrar-llavero` (desde el desinstalador).
+pub fn borrar_llavero() {
+    llavero::borrar_todo();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -170,8 +175,17 @@ pub fn run() {
             fondo::arrancar(app.handle());
             // Los programas y modelos de voz van en la carpeta local (no la
             // que se sincroniza): son 1,4 GB.
-            let voz = app.path().app_local_data_dir()?.join("voz");
-            app.manage(voz::Voz::new(voz::modelos::Rutas::new(voz)));
+            let voz = voz::modelos::Rutas::new(app.path().app_local_data_dir()?.join("voz"));
+            // v0.9: "Oye Nova" llega con el instalador. En desarrollo no está
+            // ese archivo y no pasa nada.
+            if let Ok(del_instalador) = app.path().resolve("recursos/oye_nova.onnx", tauri::path::BaseDirectory::Resource) {
+                match voz::modelos::copiar_palabra_si_falta(&voz, &del_instalador) {
+                    Ok(true) => registro!("Copié el modelo de «Oye Nova» del instalador."),
+                    Ok(false) => {}
+                    Err(e) => registro!("{e}"),
+                }
+            }
+            app.manage(voz::Voz::new(voz));
             if let Some(panel) = app.get_webview_window(ventana::VENTANA_PANEL) {
                 ventana::aplicar_vidrio(&panel);
             }

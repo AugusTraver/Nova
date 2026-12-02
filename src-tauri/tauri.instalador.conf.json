@@ -1,0 +1,8 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "recursos-locales/oye_nova.onnx": "recursos/oye_nova.onnx"
+    }
+  }
+}
