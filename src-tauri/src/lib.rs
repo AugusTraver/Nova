@@ -3,6 +3,7 @@
 // Va primero: define el macro `registro!` que usan los demás.
 #[macro_use]
 mod registro;
+mod arranque;
 mod asistente;
 mod atajos;
 mod bandeja;
@@ -33,6 +34,12 @@ use crate::repos::{Ahora, automaticas, preferencias};
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Tiene que ir primero (v0.9): si ya hay una Nova abierta, esta se
+        // cierra enseguida y la otra muestra el panel.
+        .plugin(tauri_plugin_single_instance::init(|app, _argumentos, _carpeta| {
+            registro!("Ya había una Nova abierta: muestro el panel.");
+            ventana::mostrar(app);
+        }))
         .plugin(tauri_plugin_opener::init())
         // Elegir carpetas permitidas en Ajustes (v0.7.1).
         .plugin(tauri_plugin_dialog::init())
@@ -116,12 +123,16 @@ pub fn run() {
             comandos::esperar_respuesta,
             comandos::hablar,
             comandos::callar,
+            comandos::obtener_app,
+            comandos::guardar_arranque,
+            comandos::abrir_carpeta_app,
         ])
         .setup(|app| {
             // Lo primero: el registro de errores (la versión instalada no
             // tiene consola), así queda anotado cualquier problema al arrancar.
             registro::iniciar(&app.path().app_local_data_dir()?.join("registro"));
-            registro!("Arranca Nova {}", app.package_info().version);
+            let con_windows = std::env::args().any(|a| a == arranque::ARGUMENTO);
+            registro!("Arranca Nova {}{}", app.package_info().version, if con_windows { " (con Windows)" } else { "" });
 
             // La base va en la carpeta de datos de la app
             // (%APPDATA%\com.augustraver.nova\), nunca dentro del repo.
@@ -140,6 +151,8 @@ pub fn run() {
                 if let Err(e) = automaticas::sincronizar_todo(&mut conexion, &Ahora::del_sistema()) {
                     crate::registro!("No se pudieron sincronizar las automáticas: {e}");
                 }
+                // v0.9: la primera vez instalada se anota para arrancar con Windows.
+                arranque::al_arrancar(&conexion);
                 preferencias::atajo(&conexion).unwrap_or_else(|_| preferencias::ATAJO_POR_DEFECTO.into())
             }; // acá se suelta el candado de la conexión
             app.manage(db);

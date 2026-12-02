@@ -1181,6 +1181,51 @@ impl ProveedorIa for SinModelo {
     }
 }
 
+// ---------- La app (v0.9) ----------
+
+/// Lo que muestra Ajustes de la app misma: la versión, si es la instalada y
+/// si arranca con Windows.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VistaApp {
+    version: String,
+    instalada: bool,
+    arranque: bool,
+}
+
+#[tauri::command]
+pub fn obtener_app(app: AppHandle) -> VistaApp {
+    VistaApp {
+        version: app.package_info().version.to_string(),
+        instalada: crate::arranque::es_instalada(),
+        arranque: crate::arranque::es_instalada() && crate::arranque::activo(),
+    }
+}
+
+/// Prende o apaga el arranque con Windows (se guarda en el momento, como
+/// Calendar). Devuelve cómo quedó.
+#[tauri::command]
+pub fn guardar_arranque(db: State<'_, Db>, activo: bool) -> Resultado<bool> {
+    crate::arranque::cambiar(&db.conexion(), activo).map_err(Error::Sistema)?;
+    Ok(crate::arranque::activo())
+}
+
+/// Abre en el Explorador la carpeta de datos o el registro de errores. Las
+/// rutas las arma Rust: la interfaz solo dice cuál.
+#[tauri::command]
+pub fn abrir_carpeta_app(app: AppHandle, cual: String) -> Resultado<()> {
+    let ruta = match cual.as_str() {
+        "datos" => app.path().app_data_dir().map_err(|e| Error::Sistema(e.to_string()))?,
+        "registro" => {
+            let carpeta = crate::registro::carpeta().ok_or(Error::NoEncontrado("el registro"))?;
+            let archivo = carpeta.join(crate::registro::ARCHIVO);
+            if archivo.exists() { archivo } else { carpeta }
+        }
+        _ => return Err(Error::Validacion("No conozco esa carpeta.".into())),
+    };
+    compu::sistema::abrir(ruta.as_os_str(), None).map_err(Error::Sistema)
+}
+
 /// Contrato con el frontend: los JSON que arma `src/lib/api.ts` (con los
 /// nombres en camelCase de `src/lib/tipos.ts`) tienen que leerse bien acá, y lo
 /// que devolvemos tiene que traer esos mismos nombres. Si alguien renombra un
