@@ -14,7 +14,7 @@ use rusqlite::Connection;
 
 use crate::error::Error;
 
-pub use migraciones::migrar;
+pub use migraciones::{mas_nueva, migrar};
 
 /// Estado que Tauri guarda y le pasa a los comandos (`State<'_, Db>`).
 pub struct Db(Mutex<Connection>);
