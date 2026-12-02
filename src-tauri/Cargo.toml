@@ -29,7 +29,7 @@ tauri-plugin-global-shortcut = "2"
 # Una sola Nova a la vez (v0.9): si la abrís de nuevo (o arrancás `tauri dev`
 # con la instalada abierta), se muestra el panel de la que ya está corriendo.
 tauri-plugin-single-instance = "2"
-rusqlite = { version = "0.43.0", features = ["bundled"] }
+rusqlite = { version = "0.43.0", features = ["bundled", "backup"] }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 thiserror = "2.0.21"
 reqwest = { version = "0.13.5", default-features = false, features = ["native-tls", "json", "http2", "charset", "multipart"] }
@@ -51,6 +51,12 @@ getrandom = "0.3"
 # Estado de la compu (v0.8): procesos, memoria y disco. Sin lo que no se usa
 # (red, placa de video, sensores, usuarios).
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
+# Respaldo de tus datos (v0.9): el archivo va cifrado con tu contraseña.
+# argon2 convierte la contraseña en una clave (lento a propósito, para que
+# probar contraseñas al azar no sirva) y chacha20poly1305 cifra y detecta
+# si el archivo se tocó. Las dos son Rust puro, de RustCrypto (como sha2).
+argon2 = "0.5"
+chacha20poly1305 = "0.10"
 
 
 # Compilar más rápido en desarrollo: de Nova solo se guardan las líneas (los

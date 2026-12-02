@@ -1226,6 +1226,37 @@ pub fn abrir_carpeta_app(app: AppHandle, cual: String) -> Resultado<()> {
     compu::sistema::abrir(ruta.as_os_str(), None).map_err(Error::Sistema)
 }
 
+// ---------- Respaldo (v0.9) ----------
+
+/// Exporta todo (base y keys) cifrado con la contraseña. Va en otro hilo:
+/// Argon2 y la copia de la base tardan un momento.
+#[tauri::command]
+pub async fn exportar_datos(app: AppHandle, ruta: String, contrasena: String) -> Resultado<()> {
+    let version = app.package_info().version.to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::respaldo::exportar(&app.state::<Db>(), std::path::Path::new(&ruta), &contrasena, &version)
+    })
+    .await
+    .map_err(|e| Error::Sistema(e.to_string()))?
+}
+
+/// Carga un respaldo ENCIMA de lo que hay (la interfaz ya pidió confirmación).
+/// Después la interfaz llama a `reiniciar_nova`.
+#[tauri::command]
+pub async fn cargar_datos(app: AppHandle, ruta: String, contrasena: String) -> Resultado<crate::respaldo::ResumenCarga> {
+    tauri::async_runtime::spawn_blocking(move || crate::respaldo::cargar(&app.state::<Db>(), std::path::Path::new(&ruta), &contrasena))
+        .await
+        .map_err(|e| Error::Sistema(e.to_string()))?
+}
+
+/// Cierra y vuelve a abrir Nova (después de cargar un respaldo, para que nada
+/// quede con lo de antes en memoria). Cierra Whisper y Piper antes.
+#[tauri::command]
+pub fn reiniciar_nova(app: AppHandle) {
+    app.state::<Voz>().apagar();
+    app.restart();
+}
+
 /// Contrato con el frontend: los JSON que arma `src/lib/api.ts` (con los
 /// nombres en camelCase de `src/lib/tipos.ts`) tienen que leerse bien acá, y lo
 /// que devolvemos tiene que traer esos mismos nombres. Si alguien renombra un

@@ -22,6 +22,7 @@ mod medicion;
 mod notificaciones;
 mod noticias;
 mod repos;
+mod respaldo;
 mod spotify;
 mod ventana;
 mod voz;
@@ -132,6 +133,9 @@ pub fn run() {
             comandos::obtener_app,
             comandos::guardar_arranque,
             comandos::abrir_carpeta_app,
+            comandos::exportar_datos,
+            comandos::cargar_datos,
+            comandos::reiniciar_nova,
             medicion::medicion_activa,
             medicion::medicion_pintado,
             medicion::medicion_anotar,

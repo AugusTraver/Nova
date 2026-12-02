@@ -17,6 +17,7 @@ pub mod noticias;
 pub mod perfil;
 pub mod recurrencia;
 pub mod refresco;
+pub mod respaldo;
 pub mod resumen;
 pub mod reglas;
 pub mod superposicion;

@@ -61,3 +61,26 @@ pub fn borrar_todo() -> usize {
     let Ok(entradas) = keyring_core::Entry::search(&busqueda) else { return 0 };
     entradas.iter().filter(|e| e.delete_credential().is_ok()).count()
 }
+
+/// v0.9 (respaldo): todas las keys de Nova, cuenta → valor.
+pub fn todas() -> Resultado<std::collections::BTreeMap<String, String>> {
+    preparar();
+    let patron = format!(r"\.{}$", SERVICIO.replace('.', r"\."));
+    let busqueda = std::collections::HashMap::from([("pattern", patron.as_str())]);
+    let entradas = keyring_core::Entry::search(&busqueda).map_err(error_llavero)?;
+    let mut todas = std::collections::BTreeMap::new();
+    for entrada in entradas {
+        // Solo las que son de Nova (servicio exacto), por si otra app usa un nombre parecido.
+        let Some((servicio, cuenta)) = entrada.get_specifiers() else { continue };
+        if servicio != SERVICIO {
+            continue;
+        }
+        match entrada.get_password() {
+            Ok(valor) => {
+                todas.insert(cuenta, valor);
+            }
+            Err(e) => crate::registro!("No pude leer la key «{cuenta}» para el respaldo: {e}"),
+        }
+    }
+    Ok(todas)
+}
