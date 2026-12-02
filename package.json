@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "instalador": "node scripts/instalador.mjs",
+    "paquete": "node scripts/paquete.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },

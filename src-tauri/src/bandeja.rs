@@ -16,8 +16,11 @@ use crate::voz::Voz;
 use crate::voz::motor::Orden;
 
 const ID: &str = "nova";
-const TEXTO: &str = "Nova — Ctrl+Shift+Espacio";
-const TEXTO_ESCUCHANDO: &str = "Nova — escuchando «Oye Nova»";
+// v0.9: la de `tauri dev` dice "(desarrollo)", así no se confunde con la
+// instalada (Ajustes > Datos también lo dice).
+const TEXTO: &str = if cfg!(debug_assertions) { "Nova (desarrollo) — Ctrl+Shift+Espacio" } else { "Nova — Ctrl+Shift+Espacio" };
+const TEXTO_ESCUCHANDO: &str =
+    if cfg!(debug_assertions) { "Nova (desarrollo) — escuchando «Oye Nova»" } else { "Nova — escuchando «Oye Nova»" };
 
 /// El tilde del menú y los dos íconos (Tauri los guarda en el estado).
 pub struct Bandeja {
