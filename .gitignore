@@ -3,6 +3,10 @@ node_modules/
 dist/
 src-tauri/target/
 src-tauri/gen/schemas/
+# CARGO_TARGET_DIR viejo de los tests (ahora va en %LOCALAPPDATA%\Temp\nova-tests).
+nova-target-tests/
+# Lo que el instalador lleva y no va al repo (v0.9): el modelo de "Oye Nova".
+src-tauri/recursos-locales/
 
 # Secretos y configuración local
 .env
