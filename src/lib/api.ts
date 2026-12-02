@@ -43,6 +43,7 @@ import type {
   PruebaVoz,
   VozDeCuenta,
   VistaApp,
+  ResumenCarga,
 } from "./tipos";
 
 export interface Api {
@@ -142,6 +143,14 @@ export interface Api {
   guardarArranque(activo: boolean): Promise<boolean>;
   /** Abre en el Explorador la carpeta de datos o el registro de errores. */
   abrirCarpetaApp(cual: "datos" | "registro"): Promise<void>;
+  /** v0.9, respaldo: dónde guardar (diálogo "Guardar como"). Null si se cancela. */
+  elegirRutaRespaldo(): Promise<string | null>;
+  /** El archivo de respaldo a cargar. Null si se cancela. */
+  elegirRespaldo(): Promise<string | null>;
+  exportarDatos(ruta: string, contrasena: string): Promise<void>;
+  /** Reemplaza todo lo de esta Nova por lo del respaldo. */
+  cargarDatos(ruta: string, contrasena: string): Promise<ResumenCarga>;
+  reiniciarNova(): Promise<void>;
 
   estadoVoz(): Promise<VistaVoz>;
   /** Los micrófonos conectados (por nombre). */
@@ -261,6 +270,28 @@ const apiTauri: Api = {
   obtenerApp: () => invoke("obtener_app"),
   guardarArranque: (activo) => invoke("guardar_arranque", { activo }),
   abrirCarpetaApp: (cual) => invoke("abrir_carpeta_app", { cual }),
+  elegirRutaRespaldo: async () => {
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const hoy = new Date().toLocaleDateString("sv"); // "2026-12-02"
+    const ruta = await save({
+      title: "Guardar el respaldo de Nova",
+      defaultPath: `nova-respaldo-${hoy}.nova`,
+      filters: [{ name: "Respaldo de Nova", extensions: ["nova"] }],
+    });
+    return ruta ?? null;
+  },
+  elegirRespaldo: async () => {
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const elegido = await open({
+      multiple: false,
+      title: "Elegí el respaldo de Nova",
+      filters: [{ name: "Respaldo de Nova", extensions: ["nova"] }],
+    });
+    return typeof elegido === "string" ? elegido : null;
+  },
+  exportarDatos: (ruta, contrasena) => invoke("exportar_datos", { ruta, contrasena }),
+  cargarDatos: (ruta, contrasena) => invoke("cargar_datos", { ruta, contrasena }),
+  reiniciarNova: () => invoke("reiniciar_nova"),
 
   estadoVoz: () => invoke("estado_voz"),
   listarMicrofonos: () => invoke("listar_microfonos"),

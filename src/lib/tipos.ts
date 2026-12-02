@@ -560,3 +560,12 @@ export interface VistaApp {
   instalada: boolean;
   arranque: boolean;
 }
+
+/** Lo que se cargó de un respaldo (v0.9). */
+export interface ResumenCarga {
+  /** Cuándo se exportó (ISO 8601). */
+  creadoEn: string;
+  eventos: number;
+  responsabilidades: number;
+  keys: number;
+}

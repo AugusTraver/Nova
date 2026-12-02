@@ -841,6 +841,18 @@ export function crearApiMemoria(): Api {
       return esperar(activo);
     },
     abrirCarpetaApp: () => esperar(undefined),
+    // Respaldo de prueba: no guarda nada; "mala1234" hace de contraseña equivocada.
+    elegirRutaRespaldo: async () => window.prompt("Guardar en (en Nova se abre el diálogo de Windows):", String.raw`C:\Users\vos\nova-respaldo.nova`),
+    elegirRespaldo: async () => window.prompt("Respaldo (en Nova se abre el selector de Windows):", String.raw`C:\Users\vos\nova-respaldo.nova`),
+    exportarDatos: (_ruta, contrasena) =>
+      [...contrasena].length < 8
+        ? Promise.reject({ tipo: "validacion", mensaje: "La contraseña tiene que tener al menos 8 letras." })
+        : esperar(undefined),
+    cargarDatos: (_ruta, contrasena) =>
+      contrasena === "mala1234"
+        ? Promise.reject({ tipo: "validacion", mensaje: "La contraseña no es la correcta (o el archivo está dañado)." })
+        : esperar({ creadoEn: "2026-12-02T10:00:00-03:00", eventos: 42, responsabilidades: 17, keys: 6 }),
+    reiniciarNova: async () => window.location.reload(),
 
     estadoVoz: vozDePrueba.estado,
     listarMicrofonos: vozDePrueba.microfonos,

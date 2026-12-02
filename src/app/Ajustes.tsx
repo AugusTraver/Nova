@@ -19,7 +19,7 @@ import type {
 } from "../lib/tipos";
 import { useDatos } from "../store/datos";
 import { useDisposicion } from "../store/disposicion";
-import { AjustesArranque, AjustesSobreNova } from "./AjustesApp";
+import { AjustesArranque, AjustesRespaldo, AjustesSobreNova } from "./AjustesApp";
 import { AjustesAsistente } from "./AjustesAsistente";
 import { AjustesAvisos } from "./AjustesAvisos";
 import { AjustesBusqueda } from "./AjustesBusqueda";
@@ -334,6 +334,7 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
               alCambiarClima={setClima}
             />
           )}
+          <AjustesRespaldo />
           <AjustesSobreNova />
         </>
       ),
