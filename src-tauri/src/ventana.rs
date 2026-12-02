@@ -50,6 +50,7 @@ fn cubrir_monitor_actual(ventana: &WebviewWindow) {
 /// Muestra el panel y le avisa al frontend que arranque la animación de entrada.
 pub fn mostrar(app: &AppHandle) {
     let Some(ventana) = panel(app) else { return };
+    crate::medicion::marcar_apertura();
     cubrir_monitor_actual(&ventana);
     let _ = ventana.show();
     let _ = ventana.set_focus();

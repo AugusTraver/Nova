@@ -116,7 +116,13 @@ async fn tarea(app: AppHandle) {
         Err(e) => return crate::registro!("No arranca la tarea de fondo: {e}"),
     };
     loop {
+        let empezo = std::time::Instant::now();
         let espera = vuelta(&app, &clientes).await;
+        crate::medicion::anotar(&format!(
+            "vuelta de fondo {} ms (duerme {} s)",
+            empezo.elapsed().as_millis(),
+            espera.as_secs()
+        ));
         let fondo = app.state::<Fondo>();
         // `select!` espera lo primero que pase: que se cumpla el tiempo o
         // que alguien toque el timbre.

@@ -18,6 +18,7 @@ mod fondo;
 mod futbol;
 mod google;
 mod llavero;
+mod medicion;
 mod notificaciones;
 mod noticias;
 mod repos;
@@ -131,6 +132,9 @@ pub fn run() {
             comandos::obtener_app,
             comandos::guardar_arranque,
             comandos::abrir_carpeta_app,
+            medicion::medicion_activa,
+            medicion::medicion_pintado,
+            medicion::medicion_anotar,
         ])
         .setup(|app| {
             // Lo primero: el registro de errores (la versión instalada no
