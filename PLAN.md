@@ -198,6 +198,14 @@ Acá Nova solo **abre** cosas: no lee la página ni contesta con lo que dice. Es
 
 **Terminado cuando:** Nova encuentra un apunte en Drive y me avisa de algo de GitHub o Discord, y la estética final está lista.
 
+## v1.1 — Nova en varias compus (Supabase)
+**Objetivo:** que dos compus (o más) compartan los mismos datos: lo que cambio en una aparece en la otra. (Pedido durante v0.9; hasta acá, "Exportar mis datos" hace una copia, no una base compartida.)
+- La base en **Supabase** (Postgres, plan gratis), sincronizada con la SQLite local de cada compu: Nova sigue andando sin internet y sube lo pendiente cuando vuelve (como Google Calendar en v0.7.2).
+- A decidir al empezar: qué tablas se comparten (agenda, responsabilidades, materias, ajustes… ¿el historial?), quién gana si se cambió lo mismo en las dos compus, cómo entra cada compu (cuenta de Supabase y Row Level Security para que solo yo lea mis datos) y si las keys se comparten o cada compu tiene las suyas.
+- Ojo: los datos personales salen de la compu (SPEC 8, "Privado") y el plan gratis de Supabase pausa el proyecto tras una semana sin uso. Evaluar también una alternativa sin servidor (una carpeta sincronizada).
+
+**Terminado cuando:** cargo un evento y una responsabilidad en una compu y aparecen solos en la otra, y sin internet las dos siguen andando.
+
 ## Ideas para después de v1.0
 - Widgets redimensionables (arrastrarlos ya está, desde v0.7.1).
 - Memoria a largo plazo del asistente (recordar preferencias y datos que le cuento).
