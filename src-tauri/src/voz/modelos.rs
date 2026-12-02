@@ -57,6 +57,25 @@ impl Rutas {
     }
 }
 
+/// v0.9: el instalador trae `oye_nova.onnx` (no está en el repo ni se baja de
+/// internet). Al arrancar, si en la carpeta de modelos no hay uno, se copia el
+/// del instalador. Si ya hay uno no se pisa: puede ser uno reentrenado.
+/// Devuelve si lo copió.
+pub fn copiar_palabra_si_falta(rutas: &Rutas, del_instalador: &Path) -> Resultado<bool> {
+    let destino = rutas.modelo_palabra();
+    if destino.exists() || !del_instalador.is_file() {
+        return Ok(false);
+    }
+    let carpeta = destino.parent().unwrap_or(&rutas.base);
+    std::fs::create_dir_all(carpeta).map_err(|e| Error::Sistema(format!("No pude crear la carpeta de modelos: {e}")))?;
+    // Primero a un temporal y después se renombra: si se corta a la mitad,
+    // no queda un modelo roto con el nombre bueno.
+    let temporal = destino.with_extension("onnx.parcial");
+    std::fs::copy(del_instalador, &temporal).map_err(|e| Error::Sistema(format!("No pude copiar el modelo de «Oye Nova»: {e}")))?;
+    std::fs::rename(&temporal, &destino).map_err(|e| Error::Sistema(format!("No pude copiar el modelo de «Oye Nova»: {e}")))?;
+    Ok(true)
+}
+
 /// Una descarga: qué, de dónde y adónde. Los .zip se descomprimen en una
 /// carpeta (sacando la carpeta de adentro del zip: "Release/", "piper/").
 #[derive(Debug, Clone, PartialEq)]
@@ -255,6 +274,28 @@ fn sin_primera_carpeta(ruta: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copia_la_palabra_del_instalador_solo_si_falta() {
+        let raiz = std::env::temp_dir().join(format!("nova-palabra-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&raiz);
+        let rutas = Rutas::new(raiz.join("voz"));
+        let del_instalador = raiz.join("recursos").join("oye_nova.onnx");
+
+        // Sin el archivo del instalador (en desarrollo), no hace nada.
+        assert!(!copiar_palabra_si_falta(&rutas, &del_instalador).unwrap());
+
+        std::fs::create_dir_all(del_instalador.parent().unwrap()).unwrap();
+        std::fs::write(&del_instalador, b"modelo nuevo").unwrap();
+        assert!(copiar_palabra_si_falta(&rutas, &del_instalador).unwrap());
+        assert_eq!(std::fs::read(rutas.modelo_palabra()).unwrap(), b"modelo nuevo");
+
+        // Uno que ya está (reentrenado) no se pisa.
+        std::fs::write(rutas.modelo_palabra(), b"reentrenado").unwrap();
+        assert!(!copiar_palabra_si_falta(&rutas, &del_instalador).unwrap());
+        assert_eq!(std::fs::read(rutas.modelo_palabra()).unwrap(), b"reentrenado");
+        let _ = std::fs::remove_dir_all(&raiz);
+    }
 
     #[test]
     fn rutas_y_faltantes() {
