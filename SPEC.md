@@ -440,7 +440,8 @@ preferencias(clave, valor_json)
   -- voz (incluye palabra_clave), avisos, perfil,
   -- compu (interruptor, carpetas permitidas, páginas guardadas),
   -- disposicion_widgets (dónde quedó cada widget),
-  -- gmail (remitentes de la facu e importantes), google_alcances (v0.8)
+  -- gmail (remitentes de la facu e importantes), google_alcances (v0.8),
+  -- arranque_decidido (v0.9: el arranque con Windows ya se prendió una vez)
 ```
 - Fechas en ISO 8601 con zona horaria. Los eventos de todo el día y las fechas límite se guardan como fecha sola (`2026-11-20`); el `fin` de un evento de todo el día es el último día incluido.
 - Los eventos recurrentes se guardan como serie y las repeticiones se calculan al pedir un rango. Editar una repetición cambia toda la serie; para una fecha suelta existe "saltear".
@@ -462,3 +463,60 @@ Pantalla de ajustes (dentro del panel) para: atajo, proveedor y modelo de IA y s
 - Una app nativa para el celular (v0.9.1 es una página web que sirve Nova misma).
 - Hardware externo.
 - Widgets redimensionables (mejora futura).
+
+## 10. Instalación y uso diario (v0.9)
+
+### 10.1 El instalador
+- **NSIS de Tauri** (un solo `.exe`), no MSI: MSI con WiX instala para toda la compu y pide administrador. `installMode: currentUser` instala en `%LOCALAPPDATA%\Nova`, sin permisos de administrador. En español y solo NSIS (`bundle.targets: ["nsis"]`).
+- **Se arma con `npm.cmd run instalador`** (`scripts/instalador.mjs`): copia el modelo de "Oye Nova" a `src-tauri/recursos-locales/` (ignorada por git), corre `tauri build` con `tauri.instalador.conf.json` (que suma ese recurso; así `tauri dev` no lo necesita) y dice dónde quedó el `.exe` (`src-tauri\target\release\bundle\nsis\`).
+- **Actualizar es instalar encima.** Los datos no están en la carpeta del programa: la base en `%APPDATA%\com.augustraver.nova`, la voz, las copias para deshacer y el registro en `%LOCALAPPDATA%\com.augustraver.nova`, y las keys en el llavero (`<cuenta>.com.nova.app`). El instalador no toca nada de eso; si Nova está abierta, pide cerrarla.
+- **Desinstalar** pregunta si borrar los datos (destildado por defecto). Si se tilda: las dos carpetas (lo hace la plantilla de Tauri) y las keys del llavero (`windows/hooks.nsh` corre `nova.exe --borrar-llavero` antes de borrar el programa). Al actualizar nunca se borra nada (`$UpdateMode`).
+- **Versión 0.9.0** en `tauri.conf.json`, `Cargo.toml` y `package.json`. Ajustes > Datos muestra la versión, "Abrir la carpeta de datos" y "Ver el registro de errores".
+- **SmartScreen:** el instalador armado en la misma compu no lleva la marca de "bajado de internet" y no aparece ningún aviso. Si se baja de GitHub, Windows dice "Windows protegió tu PC": "Más información" → "Ejecutar de todas formas". Un certificado propio (autofirmado) no lo evita; la única firma gratis es SignPath Foundation (pide que el proyecto sea open source y que lo aprueben).
+- **Una base más nueva:** si la Nova instalada abre una base migrada por una Nova más nueva (la de `tauri dev`), no la toca: sigue con lo que conoce, lo anota en el registro y avisa "Tu base es de una Nova más nueva" (`db::mas_nueva`). Las migraciones tienen un test que arma bases de cada versión vieja, con datos, y las pone al día.
+- **Una sola Nova** (`tauri-plugin-single-instance`): si se abre otra vez (o se arranca `tauri dev` con la instalada abierta), se muestra el panel de la que ya corre y la nueva se cierra. Para desarrollar, primero "Salir" desde la bandeja.
+
+### 10.2 Arranque con Windows
+- **Sin librería:** un valor "Nova" en `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` con `"…\nova.exe" --inicio`, escrito con `windows-sys` (`arranque.rs`). Se descartó `tauri-plugin-autostart`: suma `auto-launch` y permisos en el webview para algo de 40 líneas.
+- **El registro es la verdad:** Ajustes > General ("Abrir Nova al iniciar Windows") lee y escribe ahí y se guarda en el momento. Si se deshabilita desde el Administrador de tareas (pestaña Inicio), Windows lo marca en `…\Explorer\StartupApproved\Run` con un primer byte impar: cuenta como apagado, y prenderlo desde Ajustes borra la marca.
+- **Por defecto prendido** en la versión instalada: la primera vez que corre se anota (preferencia `arranque_decidido`, así si lo apagás no vuelve solo). Si se reinstaló en otra carpeta, corrige la ruta. **En `tauri dev` no se toca nada** y Ajustes lo dice.
+- **Arranca oculta:** la ventana del panel nace invisible; queda en la bandeja con "Oye Nova" escuchando si está activado. `--inicio` solo se anota en el registro.
+- Desinstalar borra el valor y la marca (al actualizar quedan).
+
+### 10.3 "Oye Nova" en una instalación nueva
+- El modelo (`oye_nova.onnx`, ~7 MB, entrenado para Nova) va **como recurso del instalador** (`recursos/oye_nova.onnx`), copiado al armarlo desde tu carpeta de modelos. Nunca en el repo ni en un release público, y anda sin internet.
+- Al arrancar, si en `voz\modelos\` no hay uno, se copia el del instalador (a un temporal y después se renombra). Si ya hay uno no se pisa: puede ser uno reentrenado.
+- Whisper y Piper se siguen bajando desde Ajustes (no van en el instalador).
+
+### 10.4 Notificaciones con el nombre "Nova"
+- La plantilla NSIS de Tauri le pone al acceso directo del menú Inicio el AppUserModelID `com.augustraver.nova`, el mismo que usa `notificaciones.rs`: los avisos dicen "Nova" con su ícono y tocarlos abre el panel.
+- Sin instalar (`tauri dev` o el `.exe` de release corrido a mano) no hay acceso directo y el aviso saldría mudo: ahí se usa el de PowerShell, como antes.
+
+### 10.5 Errores sin consola
+- La versión instalada no tiene consola (`windows_subsystem = "windows"`). Todo lo que antes era `eprintln!` ahora es `registro!` (`registro.rs`): va a la consola si la hay y a `%LOCALAPPDATA%\com.augustraver.nova\registro\nova.log`, que rota al pasar 1 MB (queda `nova.anterior.log`).
+- **`panic = "unwind"`** en release (era `"abort"`): un pánico en un hilo ya no cierra toda Nova. Queda anotado con el hilo y el lugar; el motor de voz se vuelve a armar con la próxima orden y la tarea de fondo corre vigilada (`tokio::spawn`): si se rompe, se relanza al minuto.
+
+### 10.6 Rendimiento
+- **Cómo se mide** (solo con `NOVA_MEDIR=1`, todo al registro con "Medición:"): la apertura, desde que Rust muestra el panel hasta el primer cuadro pintado (`medicion.rs` y `app/medicion.ts`); los cuadros por segundo de la animación de entrada (1,2 s) y de la esfera en reposo (3 s), con el cuadro más largo (`lib/cuadros.ts`, con tests); y cuánto tarda cada vuelta de la tarea de fondo. El consumo en reposo, con `scripts/medir-reposo.ps1` (procesador y memoria de `nova.exe`, sus procesos de WebView2, Whisper y Piper).
+- **Medido en la versión instalada** (2 de diciembre de 2026, Windows 10, 12 núcleos, placa NVIDIA):
+  - **Apertura con el atajo:** 31 a 77 ms hasta el primer cuadro (objetivo: menos de 300).
+  - **Cuadros por segundo:** 60 en la animación de entrada y con la esfera en reposo (cuadro más largo 16,8 ms, ninguno lento). En una tanda posterior hubo 2 cuadros de 50 ms en la entrada (57 fps), sin que se notara.
+  - **Tarea de fondo:** 1 a 3 ms por vuelta (una por minuto con el panel cerrado); las que van a internet (Gmail, Calendar, noticias) tardan hasta ~0,7 s, casi todo esperando la red. `sysinfo` no corre en reposo: solo cuando le preguntás por la compu.
+  - **Reposo con "Oye Nova" (5 minutos, panel cerrado):** 0,27 % del procesador de toda la compu. Memoria privada: `nova.exe` 39 MB, WebView2 397 MB (6 procesos), Whisper 1.778 MB (462 MB en RAM; el resto es lo reservado para la placa) y Piper 144 MB. Lo grande es Whisper, abierto a propósito para confirmar los "Oye Nova" dudosos (5.7).
+  - **Reposo sin "Oye Nova":** sin medir todavía (`scripts/medir-reposo.ps1` con la palabra clave apagada desde la bandeja).
+- **No se optimizó nada:** la apertura y los fps sobran y el procesador en reposo es casi cero. Si la memoria molesta, las opciones son cerrar Piper con el panel cerrado (144 MB; tarda un poco más la primera frase) o no tener Whisper abierto esperando "Oye Nova" (1,8 GB; los "Oye Nova" dudosos tardarían ~1 s más en confirmarse o se perderían). Queda a decidir.
+
+### 10.7 Llevar Nova a otra compu (respaldo)
+- **Qué hace:** Ajustes > Datos > "Llevar Nova a otra compu". "Exportar mis datos" guarda un archivo `.nova` con todo lo tuyo: la base entera (agenda, responsabilidades, materias, ajustes, perfil, widgets, historial), las keys del llavero y los permisos de Google y Spotify (así no hay que reconectar). "Cargar datos" lo pone en otra Nova (o en la misma) y la reinicia. Es una **copia**, no una base compartida: después cada compu sigue por su lado (salvo los eventos, que van y vienen por Google Calendar). Compartir de verdad es v1.1.
+- **Cifrado con tu contraseña** (pedido del dueño; las keys no pueden ir a un archivo en texto plano): `dominio/respaldo.rs`, puro y con tests. Argon2id convierte la contraseña (al menos 8 letras) en una clave, con una sal al azar; ChaCha20-Poly1305 cifra y detecta cualquier cambio (un byte tocado o una contraseña mala no abren nada). Las librerías `argon2` y `chacha20poly1305` son Rust puro, de RustCrypto. Sin la contraseña no se recupera.
+- **El archivo:** `NOVARESP`, el formato (1), la sal, el nonce y lo cifrado. Adentro: una cabecera en JSON (fecha, versión de Nova, versión de la base, las keys) y la base SQLite tal cual.
+- **Exportar** (`respaldo.rs`): `VACUUM INTO` arma una copia coherente de la base aunque Nova esté escribiendo; se guarda a un temporal y se renombra. El diálogo "Guardar como" pide el permiso `dialog:allow-save`.
+- **Cargar:** descifra, revisa la base (`quick_check`, que no sea de una Nova más nueva) y recién ahí la copia encima de la que está en uso con la API de copia de SQLite (con el candado tomado), la pone al día con las migraciones, borra las keys de esta Nova y guarda las del respaldo. Pide confirmación ("Reemplaza todo lo de esta Nova") y después Nova se reinicia (`reiniciar_nova`), así nada queda en memoria con lo de antes.
+- Los modelos de voz no van en el archivo (1,4 GB): en la otra compu se bajan desde Ajustes > Voz.
+- **En el navegador:** `apiMemoria` hace como que exporta y carga; la contraseña `mala1234` hace de equivocada.
+
+### 10.8 Instalar en otra compu
+- **Lo simple:** el `.exe` del instalador y el archivo `.nova`. Se instala, se cargan los datos y se baja la voz desde Ajustes.
+- **El paquete (opcional):** `npm.cmd run paquete` arma `Descargas\Nova-<versión>.zip` (~2 GB) con el instalador, la voz entera (Whisper con y sin placa, Piper, la voz y "Oye Nova"), `Instalar.cmd` (instala sin preguntas, copia la voz sin pisar lo que haya y abre Nova) y `LEAME.txt`. Sin datos ni keys. Sirve solo para no bajar la voz.
+- **Dónde se instala:** por defecto `%LOCALAPPDATA%\Nova`; el instalador deja elegir otra carpeta. La del dueño está en `Documentos\Nova` (sin preguntas: `Nova_0.9.0_x64-setup.exe /S /D=C:\…\Documents\Nova`). Ojo: si se instala con Nova abierta, el programa no se reemplaza; cerrarla antes desde la bandeja.
+- **Cuál está corriendo:** la de `tauri dev` dice "Nova (desarrollo)" en la bandeja y "· de desarrollo" en Ajustes > Datos, y sus avisos salen como PowerShell.

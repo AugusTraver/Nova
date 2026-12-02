@@ -173,7 +173,11 @@ Acá Nova solo **abre** cosas: no lee la página ni contesta con lo que dice. Es
 - Revisión de rendimiento en la versión instalada (apertura en menos de 300 ms, 60 fps, consumo en reposo).
 - Pendientes chicos de versiones anteriores.
 
+- (Pedido durante la versión) **Llevar Nova a otra compu:** "Exportar mis datos" y "Cargar datos" en Ajustes > Datos, con un archivo cifrado con contraseña.
+
 **Terminado cuando:** instalo Nova, reinicio Windows, arranca sola, "Oye Nova" la abre, me llega un aviso que dice "Nova" y la uso una semana sin abrir la terminal.
+
+**Estado:** implementada e instalada (en `Documentos\Nova`), detalle en SPEC 10. Falta el criterio de terminado: reiniciar Windows y ver que arranque sola, y la semana de uso. También queda medir el reposo sin "Oye Nova" (SPEC 10.6).
 
 ## v0.9.1 — Nova en el celular
 **Objetivo:** hablarle a Nova desde el teléfono, con la compu prendida.

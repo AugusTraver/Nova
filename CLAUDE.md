@@ -28,7 +28,7 @@
 - Los modelos de Whisper y Piper se descargan en una carpeta de datos de la app, no dentro del repo.
 
 ## Estado actual
-- Versión en curso: **v0.9** (instalable y de todos los días). Después: v0.9.1 (Nova en el celular con una página web) y v1.0.
+- Versión en curso: **v0.9** (instalable y de todos los días): implementada e instalada, falta el criterio de terminado (reiniciar y una semana de uso). Después: v0.9.1 (Nova en el celular con una página web), v1.0 y v1.1 (base compartida en Supabase).
 - Completadas: v0.1 (esqueleto y panel), v0.1.1 (rediseño "Atmósfera" y escucha sin botón), v0.2 (datos reales locales), v0.3 (asistente por texto con Groq u Ollama), v0.4 (fútbol, noticias, resumen del día y clima), v0.5 (voz local con Whisper y Piper), v0.6 (palabra clave "Oye Nova" y avisos), v0.6.1 (gastar menos tokens de Groq), v0.7.1 (Nova usa la compu y widgets que se arrastran), v0.7.2 (Google Calendar en los dos sentidos), v0.7.3 (Gemini de respaldo cuando Groq se queda sin cupo), v0.7.4 (buscar información en internet con Tavily y la formación de Boca), v0.8 (Ajustes con pestañas, Gmail, estado de la compu, Spotify y Nova que habla sola)
 - Notas:
   - Dirección visual aprobada: **"Atmósfera"**. Cielo translúcido que cambia según la hora (`src/theme/cielo.ts` + bloques `data-cielo` en `tokens.css`), esfera de luz en el centro y widgets sin tarjetas que la orbitan (`src/app/Orbita.tsx`). Tipografías Fraunces + Instrument Sans. Nada de etiquetas en mayúsculas ni monoespaciadas. Los widgets nuevos tienen que seguir esta estética.
@@ -65,3 +65,9 @@
   - Nova habla sola (v0.8, SPEC 5.15): la regla en `dominio/hablar.rs` y `hablar_si_corresponde` en `fondo.rs`. Reemplaza al "en voz" de v0.6. En el navegador, `?hablasola`.
   - Tests de v0.8 que leen tu cuenta o tu compu (`#[ignore]`, solo leen): `lee_mis_mails`, `lee_mi_spotify`, `mide_esta_compu`, `lee_que_suena_en_windows`. `tokens_con_gmail` gasta unos 12.000 tokens de Groq.
   - Compilación rápida: `src-tauri/.cargo/config.toml` usa el linker de Rust (`rust-lld`) y el perfil de desarrollo guarda poca información de depuración. Un cambio chico en Rust tarda unos 25 s en vez de casi 3 minutos.
+  - Instalable (v0.9, detalle en SPEC 10): `npm.cmd run instalador` arma `src-tauri\target\release\bundle\nsis\Nova_<versión>_x64-setup.exe` (NSIS para tu usuario, con "Oye Nova" como recurso desde `src-tauri/recursos-locales/`, ignorada). Ganchos en `src-tauri/windows/hooks.nsh`. La del dueño está instalada en `C:\Users\Augusto\Documents\Nova`. **Antes de instalar encima, cerrar la Nova instalada** (bandeja > Salir) y verificar que no quede `nova.exe` corriendo: si no, el programa no se reemplaza.
+  - Instalada y `tauri dev` usan los mismos datos y no pueden correr a la vez (`tauri-plugin-single-instance`: la segunda muestra el panel de la primera y se cierra). La de desarrollo dice "Nova (desarrollo)" en la bandeja.
+  - Registro de errores (v0.9): `registro!` en vez de `eprintln!`; va a `%LOCALAPPDATA%\com.augustraver.nova\registro\nova.log`. Release con `panic = "unwind"`; la tarea de fondo se relanza si se rompe.
+  - Arranque con Windows en `arranque.rs` (valor "Nova" en `HKCU\...\Run`, solo en release). Apps de la Microsoft Store en `compu/programas.rs` (`shell:AppsFolder`).
+  - Respaldo (v0.9, SPEC 10.7): `dominio/respaldo.rs` (formato y cifrado, Argon2id + ChaCha20-Poly1305) y `respaldo.rs` (base y llavero). Ajustes > Datos > "Llevar Nova a otra compu". `npm.cmd run paquete` arma un .zip opcional con el instalador y la voz.
+  - Mediciones (v0.9): con `NOVA_MEDIR=1` la app anota apertura, fps y vueltas de fondo en el registro; el reposo se mide con `scripts/medir-reposo.ps1`.
