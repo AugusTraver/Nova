@@ -154,6 +154,8 @@ pub struct Compu {
     pub carpeta_copias: PathBuf,
     /// La key de YouTube (del llavero; en los tests, ninguna).
     pub leer_key_youtube: fn() -> Option<String>,
+    /// Las apps de la Microsoft Store (v0.9; en los tests, ninguna).
+    leer_tienda: fn() -> Vec<Programa>,
 }
 
 impl Compu {
@@ -164,13 +166,14 @@ impl Compu {
             carpetas_inicio: programas::carpetas_del_menu_inicio(),
             carpeta_copias,
             leer_key_youtube: || crate::llavero::leer(youtube::CUENTA_LLAVERO).ok().flatten(),
+            leer_tienda: programas::apps_de_la_tienda,
         }
     }
 
     pub fn programas(&self, rehacer: bool) -> Arc<Vec<Programa>> {
         let mut guardados = self.programas.lock().unwrap_or_else(|e| e.into_inner());
         if rehacer || guardados.is_none() {
-            *guardados = Some(Arc::new(programas::indexar(&self.carpetas_inicio)));
+            *guardados = Some(Arc::new(programas::indexar(&self.carpetas_inicio, (self.leer_tienda)())));
         }
         guardados.clone().unwrap_or_default()
     }
@@ -229,6 +232,7 @@ pub mod prueba {
                 carpetas_inicio: Vec::new(),
                 carpeta_copias: copias,
                 leer_key_youtube: || None,
+                leer_tienda: Vec::new,
             };
             (compu, manos)
         }

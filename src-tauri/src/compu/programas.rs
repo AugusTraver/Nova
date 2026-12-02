@@ -77,17 +77,120 @@ fn recorrer(carpeta: &Path, profundidad: u8, salida: &mut Vec<Programa>) {
     }
 }
 
-/// Arma la lista recorriendo las carpetas. Si un programa aparece en las dos
-/// (tuya y de todos), queda uno.
-pub fn indexar(carpetas: &[PathBuf]) -> Vec<Programa> {
+/// Arma la lista recorriendo las carpetas, más los de Windows y las apps de
+/// la tienda. Si un programa aparece dos veces (en tu menú y en el de todos, o
+/// con acceso directo y en la tienda), queda el primero.
+pub fn indexar(carpetas: &[PathBuf], tienda: Vec<Programa>) -> Vec<Programa> {
     let mut lista = Vec::new();
     for c in carpetas {
         recorrer(c, 0, &mut lista);
     }
     lista.extend(DE_WINDOWS.iter().map(|(n, d)| Programa { nombre: (*n).into(), destino: PathBuf::from(d) }));
+    lista.extend(tienda);
     let mut vistos = std::collections::HashSet::new();
     lista.retain(|p| vistos.insert(normalizar(&p.nombre)));
     lista
+}
+
+/// Las apps de la Microsoft Store (v0.9): WhatsApp, Netflix, la Calculadora
+/// nueva… no tienen acceso directo en el menú Inicio, así que antes Nova no las
+/// encontraba. Están en la carpeta virtual "Aplicaciones" de Windows
+/// (`shell:AppsFolder`), cada una con su identificador ("AppUserModelID",
+/// `Familia_hash!App`). Se abren con `shell:AppsFolder\<identificador>`, igual
+/// que al tocarlas en el menú Inicio.
+///
+/// Solo se toman las que tienen `!` en el identificador (las de la tienda):
+/// los programas comunes ya vienen por su acceso directo.
+pub fn apps_de_la_tienda() -> Vec<Programa> {
+    let mut lista: Vec<Programa> = tienda::listar()
+        .into_iter()
+        .filter(|(nombre, id)| es_de_la_tienda(id) && !nombre.trim().is_empty() && !es_de_relleno(nombre))
+        .map(|(nombre, id)| Programa { nombre, destino: PathBuf::from(format!(r"shell:AppsFolder\{id}")) })
+        .collect();
+    lista.sort_by(|a, b| a.nombre.cmp(&b.nombre));
+    lista
+}
+
+/// `Familia_hash!App`: sin espacios, sin barras y con un solo `!` en el medio.
+fn es_de_la_tienda(id: &str) -> bool {
+    let mut partes = id.split('!');
+    let (Some(familia), Some(app), None) = (partes.next(), partes.next(), partes.next()) else { return false };
+    !familia.is_empty() && !app.is_empty() && familia.contains('_') && !id.contains([' ', '\\', '/', ':', '"'])
+}
+
+/// ¿Es una app de la tienda? (no acepta abrirla "con" un archivo).
+pub fn es_app_de_la_tienda(programa: &Programa) -> bool {
+    programa.destino.to_string_lossy().starts_with("shell:AppsFolder\\")
+}
+
+#[cfg(windows)]
+mod tienda {
+    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree, CoUninitialize};
+    use windows::Win32::UI::Shell::{
+        BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, KF_FLAG_DEFAULT, SHGetKnownFolderItem, SIGDN,
+        SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
+    };
+
+    /// (nombre, identificador) de cada entrada de la carpeta "Aplicaciones".
+    /// Corre en un hilo propio para inicializar COM (lo que usa el Explorador
+    /// para hablar con sus carpetas) sin chocar con el hilo que llama.
+    pub fn listar() -> Vec<(String, String)> {
+        std::thread::spawn(|| {
+            // SAFETY: COM se inicializa y se libera en este mismo hilo.
+            let iniciado = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
+            let lista = recorrer().unwrap_or_else(|e| {
+                crate::registro!("No pude leer las apps de la tienda: {e}");
+                Vec::new()
+            });
+            if iniciado {
+                // SAFETY: se libera lo que se inicializó arriba.
+                unsafe { CoUninitialize() };
+            }
+            lista
+        })
+        .join()
+        .unwrap_or_default()
+    }
+
+    fn recorrer() -> windows::core::Result<Vec<(String, String)>> {
+        // SAFETY: llamadas COM con objetos que maneja la librería `windows`
+        // (se liberan solos al salir de alcance).
+        unsafe {
+            let carpeta: IShellItem = SHGetKnownFolderItem(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, None)?;
+            let items: IEnumShellItems = carpeta.BindToHandler(None, &BHID_EnumItems)?;
+            let mut lista = Vec::new();
+            loop {
+                let mut uno = [None];
+                let mut traidos = 0;
+                if items.Next(&mut uno, Some(&mut traidos)).is_err() || traidos == 0 {
+                    break;
+                }
+                let Some(item) = uno[0].take() else { break };
+                if let (Some(nombre), Some(id)) = (texto(&item, SIGDN_NORMALDISPLAY), texto(&item, SIGDN_PARENTRELATIVEPARSING)) {
+                    lista.push((nombre, id));
+                }
+            }
+            Ok(lista)
+        }
+    }
+
+    /// Un nombre del item. Windows lo devuelve en memoria que hay que liberar.
+    unsafe fn texto(item: &IShellItem, tipo: SIGDN) -> Option<String> {
+        // SAFETY: el puntero lo da Windows y se libera con CoTaskMemFree.
+        unsafe {
+            let puntero = item.GetDisplayName(tipo).ok()?;
+            let texto = puntero.to_string().ok();
+            CoTaskMemFree(Some(puntero.0 as *const _));
+            texto
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod tienda {
+    pub fn listar() -> Vec<(String, String)> {
+        Vec::new()
+    }
 }
 
 /// Qué tan bien coincide lo pedido con un nombre (0 = nada).
@@ -213,7 +316,7 @@ mod tests {
         for f in ["Visual Studio Code/Visual Studio Code.lnk", "Spotify.lnk", "Desinstalar Spotify.lnk", "Ayuda.txt", "Spotify.url"] {
             std::fs::write(raiz.join(f), b"").unwrap();
         }
-        let l = indexar(&[raiz.clone(), raiz.clone()]);
+        let l = indexar(&[raiz.clone(), raiz.clone()], Vec::new());
         let nombres: Vec<&str> = l.iter().map(|p| p.nombre.as_str()).collect();
         assert!(nombres.contains(&"Visual Studio Code") && nombres.contains(&"Spotify"));
         assert!(!nombres.iter().any(|n| n.contains("Desinstalar") || n.contains("Ayuda")));
@@ -222,11 +325,49 @@ mod tests {
         std::fs::remove_dir_all(&raiz).unwrap();
     }
 
+    #[test]
+    fn reconoce_los_identificadores_de_la_tienda() {
+        assert!(es_de_la_tienda("5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App"));
+        assert!(es_de_la_tienda("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"));
+        // Programas comunes que también aparecen en "Aplicaciones".
+        assert!(!es_de_la_tienda("Chrome"));
+        assert!(!es_de_la_tienda("Microsoft.Office.WINWORD.EXE.15"));
+        assert!(!es_de_la_tienda(r"{6D809377-6AF0-444B-8957-A3773F02200E}\Notepad++\notepad++.exe"));
+        assert!(!es_de_la_tienda("a_b!c!d"));
+        assert!(!es_de_la_tienda("!App"));
+    }
+
+    #[test]
+    fn las_de_la_tienda_completan_sin_pisar_los_accesos_directos() {
+        let tienda = vec![
+            Programa { nombre: "WhatsApp".into(), destino: PathBuf::from(r"shell:AppsFolder\5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App") },
+            Programa { nombre: "Calculadora".into(), destino: PathBuf::from(r"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App") },
+        ];
+        let l = indexar(&[], tienda);
+        assert_eq!(uno(&l, "whatsapp"), "WhatsApp");
+        assert!(es_app_de_la_tienda(l.iter().find(|p| p.nombre == "WhatsApp").unwrap()));
+        // La calculadora queda una sola: la fija de Windows.
+        let calcus: Vec<&Programa> = l.iter().filter(|p| p.nombre == "Calculadora").collect();
+        assert_eq!(calcus.len(), 1);
+        assert_eq!(calcus[0].destino, PathBuf::from("calc.exe"));
+    }
+
+    /// En esta compu (solo lee): las apps de la tienda que encuentra.
+    #[test]
+    #[ignore]
+    fn lista_las_apps_de_la_tienda() {
+        let apps = apps_de_la_tienda();
+        for app in &apps {
+            println!("{} → {}", app.nombre, app.destino.display());
+        }
+        assert!(!apps.is_empty());
+    }
+
     /// En esta compu: tienen que estar los programas del criterio de terminado.
     #[test]
     #[ignore]
     fn encuentra_los_de_esta_compu() {
-        let l = indexar(&carpetas_del_menu_inicio());
+        let l = indexar(&carpetas_del_menu_inicio(), apps_de_la_tienda());
         for pedido in ["Visual Studio Code", "Spotify", "calculadora"] {
             assert!(matches!(buscar(&l, pedido), Busqueda::Uno(_)), "{pedido}: {:?}", buscar(&l, pedido));
         }

@@ -406,6 +406,10 @@ fn abrir_programa(compu: &Compu, e: &Entorno, a: ArgsPrograma) -> Paso<Salida> {
         Busqueda::Ninguno => return Err(format!("No encontré «{}» entre los programas instalados.", a.nombre.trim())),
     };
     let con = match con_valor(a.abrir) {
+        // Las de la tienda se abren por su identificador: no reciben un archivo.
+        Some(_) if programas::es_app_de_la_tienda(&programa) => {
+            return Err(format!("{} es una app de la Microsoft Store: la puedo abrir, pero no con un archivo.", programa.nombre));
+        }
         Some(pedido) => {
             let ruta = archivos::encontrar(&pedido, &e.permitidas, Buscado::Cualquiera)?;
             if !ruta.is_dir() && !se_puede_abrir_con_programa(&ruta) {

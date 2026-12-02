@@ -103,7 +103,13 @@ windows-native-keyring-store = "1"
 tauri-winrt-notification = "0.7"
 # "¿Qué suena?" con los controles de medios de Windows (v0.8). Es la misma
 # versión que ya trae tauri-winrt-notification: no se baja otra.
-windows = { version = "0.61", features = ["Media_Control", "Foundation"] }
+windows = { version = "0.61", features = [
+    "Media_Control",
+    "Foundation",
+    # v0.9: las apps de la Microsoft Store (la carpeta "Aplicaciones").
+    "Win32_UI_Shell",
+    "Win32_System_Com",
+] }
 # Saber si la sesión está bloqueada o la compu va a batería (pausar "Oye Nova").
 # v0.7.1: carpetas conocidas, abrir cosas y la Papelera (Shell), CoTaskMemFree
 # (Com) y las teclas de medios (KeyboardAndMouse).
