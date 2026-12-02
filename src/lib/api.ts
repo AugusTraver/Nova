@@ -42,6 +42,7 @@ import type {
   ProveedorVoz,
   PruebaVoz,
   VozDeCuenta,
+  VistaApp,
 } from "./tipos";
 
 export interface Api {
@@ -134,6 +135,13 @@ export interface Api {
 
   obtenerPerfil(): Promise<Perfil>;
   guardarPerfil(perfil: Perfil): Promise<Perfil>;
+
+  /** v0.9: versión y arranque con Windows. */
+  obtenerApp(): Promise<VistaApp>;
+  /** Se guarda en el momento. Devuelve si quedó prendido. */
+  guardarArranque(activo: boolean): Promise<boolean>;
+  /** Abre en el Explorador la carpeta de datos o el registro de errores. */
+  abrirCarpetaApp(cual: "datos" | "registro"): Promise<void>;
 
   estadoVoz(): Promise<VistaVoz>;
   /** Los micrófonos conectados (por nombre). */
@@ -249,6 +257,10 @@ const apiTauri: Api = {
 
   obtenerPerfil: () => invoke("obtener_perfil"),
   guardarPerfil: (perfil) => invoke("guardar_perfil", { perfil }),
+
+  obtenerApp: () => invoke("obtener_app"),
+  guardarArranque: (activo) => invoke("guardar_arranque", { activo }),
+  abrirCarpetaApp: (cual) => invoke("abrir_carpeta_app", { cual }),
 
   estadoVoz: () => invoke("estado_voz"),
   listarMicrofonos: () => invoke("listar_microfonos"),

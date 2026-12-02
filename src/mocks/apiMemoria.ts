@@ -190,6 +190,7 @@ export function crearApiMemoria(): Api {
   };
   let ajustesClima: AjustesClima = { mostrar: true, ciudad: "Buenos Aires", latitud: -34.61, longitud: -58.38 };
   let perfil: Perfil = { comoLlamarte: "", tono: "con_onda", chistes: false, sobreVos: "" };
+  let arrancaConWindows = true;
   let avisos: AjustesAvisos = {
     eventos: true,
     minutosAntes: 30,
@@ -832,6 +833,14 @@ export function crearApiMemoria(): Api {
       perfil = { ...nuevo, comoLlamarte: nuevo.comoLlamarte.trim().replace(/\s+/g, " "), sobreVos };
       return esperar(perfil);
     },
+
+    // En el navegador hace como si fuera la instalada, para ver el interruptor.
+    obtenerApp: () => esperar({ version: "0.9.0", instalada: true, arranque: arrancaConWindows }),
+    guardarArranque: (activo) => {
+      arrancaConWindows = activo;
+      return esperar(activo);
+    },
+    abrirCarpetaApp: () => esperar(undefined),
 
     estadoVoz: vozDePrueba.estado,
     listarMicrofonos: vozDePrueba.microfonos,

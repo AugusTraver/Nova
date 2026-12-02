@@ -552,3 +552,11 @@ export interface AjustesAvisos {
   /** v0.8: avisar los mails importantes nuevos. */
   mails: boolean;
 }
+
+/** La app misma (v0.9): versión, si es la instalada y si arranca con Windows. */
+export interface VistaApp {
+  version: string;
+  /** La versión instalada (en `tauri dev`, no). El arranque solo se cambia instalada. */
+  instalada: boolean;
+  arranque: boolean;
+}

@@ -19,6 +19,7 @@ import type {
 } from "../lib/tipos";
 import { useDatos } from "../store/datos";
 import { useDisposicion } from "../store/disposicion";
+import { AjustesArranque, AjustesSobreNova } from "./AjustesApp";
 import { AjustesAsistente } from "./AjustesAsistente";
 import { AjustesAvisos } from "./AjustesAvisos";
 import { AjustesBusqueda } from "./AjustesBusqueda";
@@ -193,6 +194,8 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
         <p className="text-[13px] text-tinta-3">Tiene que llevar Ctrl, Alt o Shift.</p>
       </section>
 
+      <AjustesArranque />
+
       <section className="mt-2 flex flex-col gap-1.5">
         <h3 className="text-[13px] text-tinta-3">Widgets</h3>
         <div className="flex items-baseline gap-4">
@@ -319,15 +322,20 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
     {
       clave: "datos",
       texto: "Datos",
-      contenido: jugadores && noticias && clima && (
-        <AjustesInternet
-          jugadores={jugadores}
-          alCambiarJugadores={setJugadores}
-          noticias={noticias}
-          alCambiarNoticias={setNoticias}
-          clima={clima}
-          alCambiarClima={setClima}
-        />
+      contenido: (
+        <>
+          {jugadores && noticias && clima && (
+            <AjustesInternet
+              jugadores={jugadores}
+              alCambiarJugadores={setJugadores}
+              noticias={noticias}
+              alCambiarNoticias={setNoticias}
+              clima={clima}
+              alCambiarClima={setClima}
+            />
+          )}
+          <AjustesSobreNova />
+        </>
       ),
     },
   ];
