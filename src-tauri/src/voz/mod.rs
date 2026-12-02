@@ -165,7 +165,7 @@ impl Voz {
             // hablando con los programas de voz.
             let creado = std::thread::Builder::new().name("nova-voz".into()).spawn(move || motor.correr(rx));
             if creado.is_err() {
-                eprintln!("No pude arrancar el hilo de voz.");
+                crate::registro!("No pude arrancar el hilo de voz.");
                 return;
             }
             *canal = Some(tx);

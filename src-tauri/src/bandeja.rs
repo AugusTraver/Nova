@@ -77,7 +77,7 @@ fn alternar_palabra(app: &AppHandle) {
         let Ok(mut ajustes) = preferencias::voz(&conexion) else { return };
         ajustes.palabra_clave = !ajustes.palabra_clave;
         if let Err(e) = preferencias::guardar(&conexion, preferencias::VOZ, &ajustes) {
-            return eprintln!("No pude guardar «Oye Nova»: {e}");
+            return crate::registro!("No pude guardar «Oye Nova»: {e}");
         }
         ajustes
     };

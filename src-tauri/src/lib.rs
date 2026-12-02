@@ -1,5 +1,8 @@
 //! Punto de entrada de la app. `main.rs` solo llama a `run()`.
 
+// Va primero: define el macro `registro!` que usan los demás.
+#[macro_use]
+mod registro;
 mod asistente;
 mod atajos;
 mod bandeja;
@@ -115,17 +118,27 @@ pub fn run() {
             comandos::callar,
         ])
         .setup(|app| {
+            // Lo primero: el registro de errores (la versión instalada no
+            // tiene consola), así queda anotado cualquier problema al arrancar.
+            registro::iniciar(&app.path().app_local_data_dir()?.join("registro"));
+            registro!("Arranca Nova {}", app.package_info().version);
+
             // La base va en la carpeta de datos de la app
-            // (%APPDATA%\com.nova.app\ o similar), nunca dentro del repo.
+            // (%APPDATA%\com.augustraver.nova\), nunca dentro del repo.
             let carpeta = app.path().app_data_dir()?;
             std::fs::create_dir_all(&carpeta)?;
             let db = Db::abrir(&carpeta.join("nova.db"))?;
+            // v0.9: una base migrada por una Nova más nueva (la de desarrollo).
+            let base_mas_nueva = db::mas_nueva(&db.conexion()).ok().flatten();
+            if let Some(version) = base_mas_nueva {
+                registro!("La base está en la versión {version}: es de una Nova más nueva que esta.");
+            }
 
             let atajo = {
                 let mut conexion = db.conexion();
                 // Al arrancar: los cumpleaños que ya pasaron saltan al año siguiente.
                 if let Err(e) = automaticas::sincronizar_todo(&mut conexion, &Ahora::del_sistema()) {
-                    eprintln!("No se pudieron sincronizar las automáticas: {e}");
+                    crate::registro!("No se pudieron sincronizar las automáticas: {e}");
                 }
                 preferencias::atajo(&conexion).unwrap_or_else(|_| preferencias::ATAJO_POR_DEFECTO.into())
             }; // acá se suelta el candado de la conexión
@@ -167,6 +180,16 @@ pub fn run() {
             }
 
             atajos::registrar(app, &atajo)?;
+            if base_mas_nueva.is_some() {
+                notificaciones::mostrar(
+                    app.handle(),
+                    &dominio::avisos::Aviso {
+                        clave: "base-mas-nueva".into(),
+                        titulo: "Tu base es de una Nova más nueva".into(),
+                        cuerpo: "Actualizá la app instalada (armá el instalador de nuevo). Mientras tanto, algo puede fallar.".into(),
+                    },
+                );
+            }
             Ok(())
         })
         .on_window_event(|ventana_evento, evento| {

@@ -269,7 +269,7 @@ impl Motor {
 
     fn error(&mut self, mensaje: impl Into<String>) {
         let mensaje = mensaje.into();
-        eprintln!("Voz: {mensaje}");
+        crate::registro!("Voz: {mensaje}");
         self.avisar(Estado::Error, Some(mensaje));
     }
 
@@ -363,7 +363,7 @@ impl Motor {
                     self.error(e);
                 } else {
                     // Panel cerrado: se intenta abrir de nuevo para seguir esperando "Oye Nova".
-                    eprintln!("Voz: {e}");
+                    crate::registro!("Voz: {e}");
                     self.preparar_palabra();
                 }
             }
@@ -498,13 +498,13 @@ impl Motor {
             let rutas = self.rutas.clone();
             match tauri::async_runtime::block_on(ServidorWhisper::arrancar(&rutas, self.ajustes.usar_gpu)) {
                 Ok(servidor) => self.whisper = Some(servidor),
-                Err(e) => return eprintln!("Voz: sin Whisper no espero \"Oye Nova\": {e}"),
+                Err(e) => return crate::registro!("Voz: sin Whisper no espero \"Oye Nova\": {e}"),
             }
         }
         if self.detector.is_none() {
             match Detector::cargar(&self.rutas.modelo_palabra()) {
                 Ok(d) => self.detector = Some(d),
-                Err(e) => return eprintln!("Voz: {e}"),
+                Err(e) => return crate::registro!("Voz: {e}"),
             }
         }
         if let Some(d) = self.detector.as_mut() {
@@ -518,7 +518,7 @@ impl Motor {
                     self.remuestreador = Some(Remuestreador::new(m.frecuencia, FRECUENCIA_WHISPER));
                     self.microfono = Some(m);
                 }
-                Err(e) => eprintln!("Voz: no pude abrir el micrófono para \"Oye Nova\": {e}"),
+                Err(e) => crate::registro!("Voz: no pude abrir el micrófono para \"Oye Nova\": {e}"),
             }
         }
     }
@@ -566,7 +566,7 @@ impl Motor {
             let audio = detector.audio_reciente();
             let texto = self.transcribir(&audio).unwrap_or_default();
             if !palabra::confirma(&texto) {
-                eprintln!("Voz: parecía \"Oye Nova\" pero Whisper entendió «{texto}»");
+                crate::registro!("Voz: parecía \"Oye Nova\" pero Whisper entendió «{texto}»");
                 return;
             }
         }
@@ -638,7 +638,7 @@ impl Motor {
         match tauri::async_runtime::block_on(whisper.transcribir(wav(audio, FRECUENCIA_WHISPER))) {
             Ok(texto) => limpiar_transcripcion(&texto).filter(|t| !es_eco_del_contexto(t, super::whisper::CONTEXTO)),
             Err(e) => {
-                eprintln!("Voz: {e}");
+                crate::registro!("Voz: {e}");
                 None
             }
         }
@@ -736,7 +736,7 @@ impl Motor {
             }
             Err(e) => {
                 // Lo que ya sonó queda; el resto no se dice.
-                eprintln!("Voz: {e}");
+                crate::registro!("Voz: {e}");
                 habla.faltan = 0;
                 if let Some(s) = &self.sintetizador {
                     s.cancelar();

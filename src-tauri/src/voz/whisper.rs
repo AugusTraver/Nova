@@ -54,7 +54,7 @@ impl ServidorWhisper {
             match Self::intentar(rutas, gpu).await {
                 Ok(s) => return Ok(s),
                 Err(e) => {
-                    eprintln!("Whisper ({}) no arrancó: {e}", if gpu { "GPU" } else { "CPU" });
+                    crate::registro!("Whisper ({}) no arrancó: {e}", if gpu { "GPU" } else { "CPU" });
                     ultimo_error = e;
                 }
             }

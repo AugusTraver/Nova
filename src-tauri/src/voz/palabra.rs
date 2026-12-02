@@ -202,7 +202,7 @@ impl Detector {
         match self.modelo.predict(paso) {
             Ok(p) => p.values().copied().fold(0.0, f32::max),
             Err(e) => {
-                eprintln!("Voz: el detector de \"Oye Nova\" falló: {e}");
+                crate::registro!("Voz: el detector de \"Oye Nova\" falló: {e}");
                 0.0
             }
         }

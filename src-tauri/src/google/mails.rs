@@ -141,7 +141,7 @@ async fn buscar(correo: &impl ApiGmail, ajustes: &AjustesGmail, b: &Busqueda, ah
         mails.retain(|m| gmail::es_importante(m, ajustes));
     }
     mails.truncate(MAXIMO);
-    eprintln!("Gmail: «{consulta}» → {} mails.", mails.len());
+    crate::registro!("Gmail: «{consulta}» → {} mails.", mails.len());
     let mut v = gmail::resultados_para_el_modelo(&mails, ajustes, ahora.momento.offset());
     if mails.is_empty() {
         v["nota"] = json!("No hay mails que coincidan.");

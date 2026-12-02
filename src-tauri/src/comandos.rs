@@ -616,7 +616,7 @@ pub async fn desconectar_google(app: AppHandle) -> Resultado<VistaGoogle> {
     if let Some(permiso) = llavero::leer(oauth::CUENTA_PERMISO)? {
         // Si no hay internet, igual se borra del llavero.
         if let Err(e) = oauth::revocar(google.api.http(), &permiso).await {
-            eprintln!("Google Calendar: {e}");
+            crate::registro!("Google Calendar: {e}");
         }
     }
     llavero::borrar(oauth::CUENTA_PERMISO)?;
@@ -696,7 +696,7 @@ pub async fn probar_busqueda() -> Resultado<String> {
         Ok(uso) => Ok(tavily::texto_del_uso(&uso)),
         Err(motivo) => {
             if let tavily::SinBusqueda::SinInternet(detalle) = &motivo {
-                eprintln!("Búsqueda: {detalle}");
+                crate::registro!("Búsqueda: {detalle}");
             }
             invalido(&tavily::con_mayuscula(motivo.explicacion()))
         }

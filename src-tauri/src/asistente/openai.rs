@@ -88,7 +88,7 @@ impl ClienteCompatible {
         let reintentar = encabezado("retry-after");
         let texto = respuesta.text().await.map_err(|e| self.error_de_red(&e))?;
         if estado == 429 {
-            eprintln!("IA: límite de {} ({}).", self.tipo.nombre(), texto.chars().take(300).collect::<String>());
+            crate::registro!("IA: límite de {} ({}).", self.tipo.nombre(), texto.chars().take(300).collect::<String>());
             // Hasta que se libere, los pedidos van al respaldo (v0.7.3).
             let espera = segundos_de_espera(&texto, reintentar.as_deref()).unwrap_or(20);
             cupo::pausar(self.tipo, Duration::from_secs(espera));
@@ -98,7 +98,7 @@ impl ClienteCompatible {
             cupo::pausar(self.tipo, Duration::from_secs(30));
         }
         if estado >= 400 {
-            eprintln!("IA: error {estado} de {} ({}).", self.tipo.nombre(), texto.chars().take(400).collect::<String>());
+            crate::registro!("IA: error {estado} de {} ({}).", self.tipo.nombre(), texto.chars().take(400).collect::<String>());
             return Err(Error::Sistema(error_http(self.tipo, &self.modelo, estado, &texto)));
         }
         let json: Value = serde_json::from_str(&texto)
@@ -111,7 +111,7 @@ impl ClienteCompatible {
         if let Some(uso) = leer_uso(&json) {
             self.usados.fetch_add(uso.total(), Ordering::Relaxed);
             let quedan = quedan.map(|q| format!("; quedan {q} este minuto")).unwrap_or_default();
-            eprintln!(
+            crate::registro!(
                 "IA ({}): {} tokens ({} de pedido, {} de respuesta){quedan}.",
                 self.tipo.nombre(),
                 uso.total(),
@@ -155,7 +155,7 @@ impl ProveedorIa for ClienteCompatible {
             // gpt-oss a veces arma mal una llamada (Groq lo rechaza con
             // "tool_use_failed"). Casi siempre sale bien al segundo intento.
             Err(Error::Sistema(e)) if e.contains("armó mal") => {
-                eprintln!("IA: el modelo armó mal una llamada; reintento.");
+                crate::registro!("IA: el modelo armó mal una llamada; reintento.");
                 self.pedir(cuerpo).await
             }
             otro => otro,

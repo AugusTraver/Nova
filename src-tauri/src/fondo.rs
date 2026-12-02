@@ -69,7 +69,7 @@ impl Fondo {
 /// sigue: un error de la caché no puede frenar la tarea.
 fn con_base<T>(db: &Db, paso: impl FnOnce(&Connection) -> Resultado<T>) -> Option<T> {
     let conexion = db.conexion();
-    paso(&conexion).map_err(|e| eprintln!("Tarea de fondo: {e}")).ok()
+    paso(&conexion).map_err(|e| crate::registro!("Tarea de fondo: {e}")).ok()
 }
 
 fn vencida(db: &Db, clave: &str, ahora: &Ahora) -> bool {
@@ -95,21 +95,36 @@ pub fn arrancar(app: &AppHandle) {
     // `spawn` la deja corriendo en el motor async de Tauri (tokio), sin
     // bloquear la interfaz. `async move` le pasa `app` a la tarea.
     tauri::async_runtime::spawn(async move {
-        let clientes = match Clientes::nuevos() {
-            Ok(c) => c,
-            Err(e) => return eprintln!("No arranca la tarea de fondo: {e}"),
-        };
+        // v0.9: la tarea corre "vigilada". Si entra en pánico (un error de
+        // programación), `tokio::spawn` lo atrapa y devuelve `Err`: queda en el
+        // registro y la tarea se relanza al minuto, sin tirar toda Nova.
         loop {
-            let espera = vuelta(&app, &clientes).await;
-            let fondo = app.state::<Fondo>();
-            // `select!` espera lo primero que pase: que se cumpla el tiempo o
-            // que alguien toque el timbre.
-            tokio::select! {
-                _ = tokio::time::sleep(espera) => {}
-                _ = fondo.timbre.notified() => {}
+            match tokio::spawn(tarea(app.clone())).await {
+                Err(e) if e.is_panic() => {
+                    crate::registro!("La tarea de fondo se rompió; la relanzo en un minuto.");
+                    tokio::time::sleep(DuracionStd::from_secs(60)).await;
+                }
+                _ => break,
             }
         }
     });
+}
+
+async fn tarea(app: AppHandle) {
+    let clientes = match Clientes::nuevos() {
+        Ok(c) => c,
+        Err(e) => return crate::registro!("No arranca la tarea de fondo: {e}"),
+    };
+    loop {
+        let espera = vuelta(&app, &clientes).await;
+        let fondo = app.state::<Fondo>();
+        // `select!` espera lo primero que pase: que se cumpla el tiempo o
+        // que alguien toque el timbre.
+        tokio::select! {
+            _ = tokio::time::sleep(espera) => {}
+            _ = fondo.timbre.notified() => {}
+        }
+    }
 }
 
 /// Los clientes HTTP se arman una vez y se reusan (cada uno guarda sus
@@ -190,7 +205,7 @@ async fn calendario(app: &AppHandle, db: &Db, panel_abierto: bool) -> bool {
             let intervalo = if panel_abierto { Duration::minutes(1) } else { Duration::minutes(5) };
             con_base(db, |c| cache::cambiar_vencimiento(c, sincro_google::CLAVE, ahora.momento + intervalo));
             if resumen != sincro_google::Resumen::default() {
-                eprintln!(
+                crate::registro!(
                     "Google Calendar: {} traídos, {} subidos, {} juntados, {} borrados",
                     resumen.traidos, resumen.subidos, resumen.juntados, resumen.borrados
                 );
@@ -198,7 +213,7 @@ async fn calendario(app: &AppHandle, db: &Db, panel_abierto: bool) -> bool {
             resumen.cambio_algo_aca() || error_antes.is_some()
         }
         Err(falla) => {
-            eprintln!("Google Calendar: {}", falla.mensaje());
+            crate::registro!("Google Calendar: {}", falla.mensaje());
             let mensaje = match &falla {
                 Falla::SinRed(_) => "Sin conexión con Google Calendar".to_string(),
                 otra => otra.mensaje(),
@@ -230,7 +245,7 @@ async fn gmail(app: &AppHandle, db: &Db, panel_abierto: bool) {
             con_base(db, |c| cache::guardar(c, google::mails::CLAVE, &lista, ahora.momento + intervalo, &ahora));
         }
         Err(falla) => {
-            eprintln!("Gmail: {}", falla.mensaje());
+            crate::registro!("Gmail: {}", falla.mensaje());
             con_base(db, |c| cache::anotar_error(c, google::mails::CLAVE, &google::mails::explicar(&falla), &ahora));
         }
     }
@@ -355,7 +370,7 @@ async fn noticias(db: &Db, cliente: &ClienteNoticias) -> bool {
             match cliente.bajar(feed).await {
                 Ok(titulares) => todos.extend(titulares),
                 // Un feed caído no frena a los demás.
-                Err(e) => eprintln!("Noticias: {e}"),
+                Err(e) => crate::registro!("Noticias: {e}"),
             }
         }
         let resultado: Resultado<Vec<Titular>> = if todos.is_empty() && !ajustes.feeds.is_empty() {
@@ -399,7 +414,7 @@ async fn noticias(db: &Db, cliente: &ClienteNoticias) -> bool {
         Ok(ia) => match ia.texto(&eleccion::armar_pedido(&candidatos, &ajustes.intereses), true).await {
             Ok(texto) => eleccion::leer_respuesta(&texto, &candidatos),
             Err(e) => {
-                eprintln!("Noticias sin IA: {e}");
+                crate::registro!("Noticias sin IA: {e}");
                 None
             }
         },
@@ -511,7 +526,7 @@ fn hablar_si_corresponde(app: &AppHandle, db: &Db, avisos: &[logica_avisos::Avis
     if crate::dominio::hablar::cuenta_para_la_espera(avisos) {
         *hablo = Some(ahora.momento);
     }
-    eprintln!("Nova habla sola: {texto}");
+    crate::registro!("Nova habla sola: {texto}");
     app.state::<crate::voz::Voz>().mandar(app, &ajustes_voz, crate::voz::motor::Orden::Hablar(texto));
 }
 

@@ -155,7 +155,7 @@ async fn que_suena(spotify: &Spotify, compu: &Compu) -> Salida {
         match spotify.api.sonando().await {
             Ok(Some(s)) => return salida(json!({ "sonando": musica::decir(&s) })),
             Ok(None) => {}
-            Err(f) => eprintln!("Spotify: {}", f.explicar()),
+            Err(f) => crate::registro!("Spotify: {}", f.explicar()),
         }
     }
     // Sin Spotify (o sin nada en Spotify): lo que diga Windows.
@@ -189,7 +189,7 @@ async fn controlar(spotify: &Spotify, compu: &Compu, db: &Db, argumentos: &str, 
     match resultado {
         Ok(()) => salida(json!({ "hecho": a.accion, "en": "Spotify" })),
         Err(f) => {
-            eprintln!("Spotify: {} Uso las teclas de medios.", f.explicar());
+            crate::registro!("Spotify: {} Uso las teclas de medios.", f.explicar());
             por_teclas().await
         }
     }

@@ -324,7 +324,7 @@ fn guardar(conexion: &mut Connection, nuevo: DeGoogle, ahora: &Ahora) -> bool {
     match repo::guardar_de_google(conexion, nuevo, ahora) {
         Ok(_) => true,
         Err(e) => {
-            eprintln!("Google Calendar: no guardé el evento {id}: {e}");
+            crate::registro!("Google Calendar: no guardé el evento {id}: {e}");
             false
         }
     }

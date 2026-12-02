@@ -131,7 +131,7 @@ impl Trabajo {
             match tauri::async_runtime::block_on(nube.sintetizar(frase)) {
                 Ok(audio) => return Ok(audio),
                 Err(e) => {
-                    eprintln!("Voz: {e} Sigo con la voz local.");
+                    crate::registro!("Voz: {e} Sigo con la voz local.");
                     self.nube_en_pausa_hasta = Instant::now() + PAUSA_DE_LA_NUBE;
                 }
             }

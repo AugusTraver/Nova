@@ -47,7 +47,7 @@ pub fn registrar(app: &App, guardado: &str) -> Result<(), Box<dyn std::error::Er
         .or_else(|_| parsear(crate::repos::preferencias::ATAJO_POR_DEFECTO))
         .map_err(|e| e.to_string())?;
     if let Err(e) = app.global_shortcut().register(atajo) {
-        eprintln!("No se pudo registrar el atajo global: {e}");
+        crate::registro!("No se pudo registrar el atajo global: {e}");
     }
     Ok(())
 }

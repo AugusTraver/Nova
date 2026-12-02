@@ -75,7 +75,7 @@ impl Microfono {
             // Un "xrun" es un pedacito de audio que se perdió (la compu estuvo
             // ocupada): el micrófono sigue andando, no hay que cerrarlo.
             if e.kind() == cpal::ErrorKind::Xrun {
-                return eprintln!("Micrófono: se perdió un pedacito de audio.");
+                return crate::registro!("Micrófono: se perdió un pedacito de audio.");
             }
             let _ = avisar_error.send(envolver(DelMicrofono::Error(format!("El micrófono dejó de andar: {e}"))));
         };
@@ -150,7 +150,7 @@ impl Parlante {
         }
 
         let (c, s) = (cola.clone(), sonadas.clone());
-        let al_fallar = |e: cpal::Error| eprintln!("Parlante: {e}");
+        let al_fallar = |e: cpal::Error| crate::registro!("Parlante: {e}");
         let flujo = match formato {
             SampleFormat::F32 => dispositivo.build_output_stream(
                 config,

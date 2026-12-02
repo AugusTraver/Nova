@@ -371,7 +371,7 @@ async fn poner_video(compu: &Compu, a: ArgsVideo) -> Paso<Salida> {
         }
         Err(motivo) => {
             if let youtube::SinVideo::SinInternet(detalle) = &motivo {
-                eprintln!("YouTube: {detalle}");
+                crate::registro!("YouTube: {detalle}");
             }
             abrir_url(compu, &lista)?;
             Ok(hecho(json!({

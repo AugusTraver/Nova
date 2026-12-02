@@ -18,7 +18,7 @@ fn preparar() {
         #[cfg(windows)]
         match windows_native_keyring_store::Store::new() {
             Ok(almacen) => keyring_core::set_default_store(almacen),
-            Err(e) => eprintln!("No se pudo abrir el llavero de Windows: {e}"),
+            Err(e) => crate::registro!("No se pudo abrir el llavero de Windows: {e}"),
         }
     });
 }

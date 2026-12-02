@@ -75,7 +75,7 @@ impl CadenaIa {
 
     fn avisar_cambio(&self, respaldo: &ClienteCompatible, por_que: &str) {
         self.en_respaldo.store(true, Ordering::Relaxed);
-        eprintln!("IA: a {} {por_que}; uso {}.", self.principal.tipo().nombre(), respaldo.tipo().nombre());
+        crate::registro!("IA: a {} {por_que}; uso {}.", self.principal.tipo().nombre(), respaldo.tipo().nombre());
     }
 
     /// Si `resultado` es un error de cupo del principal, prueba con el

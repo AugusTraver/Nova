@@ -97,7 +97,7 @@ async fn intentar(red: &Red, pedido: &Pedido) -> Result<Vec<ResultadoWeb>, SinBu
     let resultados = red.buscar(pedido).await?;
     let vinieron = resultados.len();
     let elegidos = busqueda::elegir(resultados, pedido.profundo);
-    eprintln!("Búsqueda ({modo}): «{}» → {vinieron} resultados, sirven {}.", pedido.consulta, elegidos.len());
+    crate::registro!("Búsqueda ({modo}): «{}» → {vinieron} resultados, sirven {}.", pedido.consulta, elegidos.len());
     Ok(elegidos)
 }
 
@@ -127,7 +127,7 @@ async fn buscar(red: &Red, a: ArgsBuscar, puede_abrir: bool) -> Paso<Salida> {
         Ok(_) => Ok(sin_resultados(&consulta, "no encontré nada confiable", puede_abrir)),
         Err(motivo) => {
             if let SinBusqueda::SinInternet(detalle) = &motivo {
-                eprintln!("Búsqueda: {detalle}");
+                crate::registro!("Búsqueda: {detalle}");
             }
             Ok(sin_resultados(&consulta, motivo.explicacion(), puede_abrir))
         }

@@ -96,7 +96,7 @@ impl ClienteSpotify {
         if let Some(nuevo) = tokens.refresh_token.as_deref().filter(|n| *n != permiso)
             && let Err(e) = llavero::guardar(oauth::CUENTA_PERMISO, nuevo)
         {
-            eprintln!("Spotify: no pude guardar el permiso nuevo: {e}");
+            crate::registro!("Spotify: no pude guardar el permiso nuevo: {e}");
         }
         self.recordar_acceso(tokens.access_token.clone(), tokens.expires_in.max(120));
         Ok(tokens.access_token)

@@ -25,11 +25,11 @@ pub fn mostrar(app: &AppHandle, aviso: &Aviso) {
         })
         .show();
     if let Err(e) = resultado {
-        eprintln!("No pude mostrar el aviso «{}»: {e}", aviso.titulo);
+        crate::registro!("No pude mostrar el aviso «{}»: {e}", aviso.titulo);
     }
 }
 
 #[cfg(not(windows))]
 pub fn mostrar(_app: &AppHandle, aviso: &Aviso) {
-    eprintln!("Aviso: {} — {}", aviso.titulo, aviso.cuerpo);
+    crate::registro!("Aviso: {} — {}", aviso.titulo, aviso.cuerpo);
 }

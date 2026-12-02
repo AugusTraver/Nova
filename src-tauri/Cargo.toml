@@ -87,7 +87,11 @@ opt-level = 3
 codegen-units = 1
 lto = true
 opt-level = 3
-panic = "abort"
+# v0.9: "unwind" y no "abort". Con "abort", un pánico en cualquier hilo (la
+# voz, la tarea de fondo) cerraba toda Nova sin dejar rastro. Así el hilo que
+# se rompe queda anotado en el registro y el resto sigue andando (la voz y la
+# tarea de fondo se vuelven a armar solas). Cuesta unos pocos KB de .exe.
+panic = "unwind"
 strip = true
 
 [target."cfg(windows)".dependencies]
