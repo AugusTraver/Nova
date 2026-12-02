@@ -27,7 +27,8 @@ mkdirSync(recursos, { recursive: true });
 copyFileSync(modelo, join(recursos, "oye_nova.onnx"));
 console.log(`Modelo de «Oye Nova» listo (${(statSync(modelo).size / 1e6).toFixed(1)} MB).`);
 
-const build = spawnSync("npm.cmd", ["run", "tauri", "build", "--", "--config", "src-tauri/tauri.instalador.conf.json"], {
+// Un solo texto (sin argumentos sueltos): con `shell` Node no los escapa.
+const build = spawnSync("npm.cmd run tauri build -- --config src-tauri/tauri.instalador.conf.json", {
   cwd: raiz,
   stdio: "inherit",
   shell: true,
