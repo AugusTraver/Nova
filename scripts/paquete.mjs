@@ -6,7 +6,7 @@
 // - los programas y modelos de voz (Whisper con y sin placa NVIDIA, Piper,
 //   la voz y "Oye Nova"), así la otra compu no baja 1,4 GB;
 // - `Instalar.cmd`, que instala Nova, copia la voz y la abre;
-// - `LÉAME.txt` con lo que falta cargar (las keys, que son de cada uno).
+// - `LEAME.txt` con lo que falta cargar (las keys, que son de cada uno).
 //
 // No lleva: la base (%APPDATA%\com.augustraver.nova), el llavero, el
 // registro de errores ni las copias para deshacer.
@@ -65,7 +65,7 @@ const instalar = [
   'start "" "%LOCALAPPDATA%\\Nova\\nova.exe"',
   "echo.",
   "echo Listo. Nova quedo en la bandeja, al lado del reloj: abrila con Ctrl+Shift+Espacio.",
-  "echo Para que el asistente conteste, carga una key de Groq en Ajustes - Asistente (ver LÉAME.txt).",
+  "echo Para que el asistente conteste, carga una key de Groq en Ajustes - Asistente (ver LEAME.txt).",
   "pause",
   "",
 ].join("\r\n");
@@ -95,7 +95,7 @@ Requisitos
 
 Para desinstalar: Configuración > Aplicaciones > Nova.
 `;
-writeFileSync(join(armado, "LÉAME.txt"), "﻿" + leame.replace(/\n/g, "\r\n"), "utf8");
+writeFileSync(join(armado, "LEAME.txt"), "﻿" + leame.replace(/\n/g, "\r\n"), "utf8");
 
 // El zip con el tar de Windows; sin comprimir (los modelos no se achican y
 // así tarda mucho menos).
@@ -109,4 +109,4 @@ if (tar.status !== 0) {
   process.exit(tar.status ?? 1);
 }
 console.log(`\nPaquete listo: ${zip} (${(statSync(zip).size / 1e9).toFixed(2)} GB)`);
-console.log("Lleva el instalador, la voz, Instalar.cmd y LÉAME.txt. Ni tus datos ni tus keys.");
+console.log("Lleva el instalador, la voz, Instalar.cmd y LEAME.txt. Ni tus datos ni tus keys.");

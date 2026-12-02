@@ -20,7 +20,9 @@ function Get-ProcesosNova {
     } | ForEach-Object {
         $p = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue
         if ($p) {
-            $grupo = switch ($_.Name) { 'msedgewebview2.exe' { 'webview2' } default { $_.Name -replace '\.exe$', '' } }
+            # Ojo: adentro de un switch, $_ es el valor del switch; por eso el nombre va aparte.
+            $nombre = $_.Name
+            $grupo = if ($nombre -eq 'msedgewebview2.exe') { 'webview2' } else { $nombre -replace '\.exe$', '' }
             [pscustomobject]@{ Id = $p.Id; Grupo = $grupo; Cpu = $p.TotalProcessorTime.TotalMilliseconds; Privada = $p.PrivateMemorySize64 }
         }
     }
