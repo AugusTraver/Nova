@@ -40,7 +40,7 @@ Costo objetivo: **$0**. Todo lo pago se reemplaza por algo local o por un plan g
 ### 3.1 Comportamiento del panel
 - **Atajo global** (por defecto `Ctrl+Shift+Space`, configurable) que abre y cierra el panel.
 - `Esc` o el mismo atajo lo cierra. Clic fuera de los widgets también.
-- La app vive en la **bandeja del sistema** y arranca con el sistema operativo (opcional, en configuración).
+- La app vive en la **bandeja del sistema** y arranca con Windows, oculta (configurable; desde v0.9, ver 10.2).
 - El panel aparece con una animación: fondo que se oscurece con desenfoque, esfera que se expande desde el centro y widgets que entran en cascada.
 - Al cerrarse, la app sigue corriendo en segundo plano (para notificaciones y la palabra clave).
 
@@ -59,8 +59,8 @@ Costo objetivo: **$0**. Todo lo pago se reemplaza por algo local o por un plan g
 ```
 - La esfera ocupa el centro. Debajo muestra lo que digo (transcripción en vivo) y la respuesta del asistente.
 - Abajo hay una barra para escribir. **No hay botón de micrófono:** al abrir el panel, Nova ya está escuchando (ver 5.1). Se puede hablar o escribir indistintamente.
-- Los widgets tienen una disposición fija en v1. Arrastrarlos y reordenarlos es una mejora futura.
-- Estética a definir más adelante. Base: oscura, glassmorphism (paneles translúcidos), tipografía moderna, un color de acento. Todos los colores en variables o tokens para poder cambiar el tema fácil.
+- Los widgets se arrastran y quedan donde los soltás (desde v0.7.1, ver 5.9). Redimensionarlos es una mejora futura.
+- Estética "Atmósfera" (desde v0.1.1): un cielo translúcido que cambia según la hora, la esfera de luz en el centro y widgets sin tarjetas que la orbitan, con Fraunces e Instrument Sans. Todos los colores en variables o tokens para poder cambiar el tema fácil.
 
 ### 3.3 Estados de la esfera
 | Estado | Comportamiento visual |
@@ -217,6 +217,10 @@ Reglas:
 - Interfaz común (`LLMProvider`) con al menos dos implementaciones: una API con plan gratuito y Ollama local.
 - Se elige en configuración. Cambiar de proveedor no debe tocar el resto del código.
 
+### 5.4 Proactividad (v0.6+)
+- Notificaciones del sistema: "En 30 minutos tenés clase", "Vence hoy: estudiar para Análisis", "Arranca el partido".
+- Configurables y silenciables.
+
 ### 5.5 Decisiones de v0.3
 - **Proveedores:** Groq (plan gratis, por defecto `openai/gpt-oss-120b`) y Ollama local (`qwen3:8b`). Los dos hablan el formato de OpenAI, así que el trait `ProveedorIa` tiene una implementación compatible que sirve para ambos. La API key va en el llavero de Windows (`keyring-core`) y nunca llega al webview.
 - **El ciclo corre en Rust** (`src-tauri/src/asistente/`): las herramientas llaman a los mismos `repos::*` que la interfaz. Como mucho son 6 vueltas modelo ↔ herramientas por turno.
@@ -267,10 +271,6 @@ Reglas:
   - **El parlante** queda abierto mientras el panel está abierto.
   - Si la voz elegida falla, esa frase y las de los próximos 2 minutos van por Piper, como antes con Azure.
 
-### 5.4 Proactividad (v0.6+)
-- Notificaciones del sistema: "En 30 minutos tenés clase", "Vence hoy: estudiar para Análisis", "Arranca el partido".
-- Configurables y silenciables.
-
 ### 5.7 Decisiones de v0.6 (palabra clave y avisos)
 - **"Oye Nova"** (`voz/palabra.rs`): con el panel cerrado, el motor de voz deja el micrófono abierto y le pasa el audio a un modelo chiquito (`livekit-wakeword`, ONNX en Rust puro, sin ONNX Runtime). Todo local: el audio no sale de la compu.
   - **El modelo** se entrenó para Nova con `livekit-wakeword train` (frases generadas con voces de TTS en español). No va en el repo: vive en la carpeta de modelos de voz (`%LOCALAPPDATA%\com.augustraver.nova\voz\modelos\oye_nova.onnx`, ~7 MB). Sin ese archivo, la palabra clave no se activa y el resto anda igual.
@@ -312,7 +312,7 @@ Reglas:
 - **Programas:** los accesos directos (`.lnk`) del menú Inicio (el tuyo y el de todos), sin los de "Desinstalar…" ni la ayuda, más una lista fija de Windows que no tiene acceso directo (calculadora, bloc de notas, explorador, Paint, Recortes, Configuración). Apodos: "vscode", "code" → Visual Studio Code.
   - Gana el nombre exacto; después el que empieza igual; después el que tiene todas las palabras; después uno parecido (para lo que Whisper escribe mal). Si dos empatan, no abre ninguno y pregunta cuál.
   - La lista se arma la primera vez y se rehace si no encuentra el programa.
-  - Las apps de la Microsoft Store sin acceso directo quedan para después (piden la librería `windows`, que es pesada).
+  - Las apps de la Microsoft Store sin acceso directo (WhatsApp, Minecraft…) entran en v0.9: se leen de la carpeta "Aplicaciones" de Windows (`shell:AppsFolder`) con la librería `windows`, que ya estaba desde v0.8, y se abren por su identificador. No se abren "con" un archivo.
 - **Carpetas permitidas:** por defecto Documentos, Escritorio y Descargas, pedidas a Windows (`SHGetKnownFolderPath`) para que anden aunque OneDrive las haya movido. Se cambian en Ajustes con el selector de carpetas (`tauri-plugin-dialog`, permiso `dialog:allow-open`).
   - Rust no acepta un disco entero, la carpeta del usuario entera ni nada de Windows, Program Files, ProgramData o AppData.
   - **Toda ruta se resuelve con `canonicalize` y después se verifica** que esté adentro de una carpeta permitida: así ni `..` ni una unión de carpetas (`mklink /J`) sacan a Nova afuera. Se verifica al buscar, al preparar el cambio y otra vez al aplicarlo. Tiene tests, también con una unión de verdad.
@@ -459,6 +459,6 @@ Pantalla de ajustes (dentro del panel) para: atajo, proveedor y modelo de IA y s
 
 ## 9. Fuera del alcance (por ahora)
 - Multiusuario o cuentas.
-- Mobile.
+- Una app nativa para el celular (v0.9.1 es una página web que sirve Nova misma).
 - Hardware externo.
 - Widgets redimensionables (mejora futura).
