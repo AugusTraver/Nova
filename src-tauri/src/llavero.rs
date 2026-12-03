@@ -70,11 +70,8 @@ pub fn todas() -> Resultado<std::collections::BTreeMap<String, String>> {
     let entradas = keyring_core::Entry::search(&busqueda).map_err(error_llavero)?;
     let mut todas = std::collections::BTreeMap::new();
     for entrada in entradas {
-        // Solo las que son de Nova (servicio exacto), por si otra app usa un nombre parecido.
-        let Some((servicio, cuenta)) = entrada.get_specifiers() else { continue };
-        if servicio != SERVICIO {
-            continue;
-        }
+        let Some((servicio, usuario)) = entrada.get_specifiers() else { continue };
+        let Some(cuenta) = cuenta_de_nova(&servicio, &usuario) else { continue };
         match entrada.get_password() {
             Ok(valor) => {
                 todas.insert(cuenta, valor);
@@ -83,4 +80,43 @@ pub fn todas() -> Resultado<std::collections::BTreeMap<String, String>> {
         }
     }
     Ok(todas)
+}
+
+/// De lo que devuelve la búsqueda del llavero, la cuenta de Nova (o nada si
+/// no es de Nova). Windows guarda cada key como `cuenta.com.nova.app`, y la
+/// librería lo parte en el ÚLTIMO punto: para ella el "servicio" es `app` y
+/// el "usuario", `groq-api-key.com.nova`. Por eso se vuelve a armar el nombre
+/// entero y se le saca `.com.nova.app` del final. (v0.9: antes se comparaba el
+/// servicio con `com.nova.app` y el respaldo salía sin keys.)
+fn cuenta_de_nova(servicio: &str, usuario: &str) -> Option<String> {
+    let nombre = format!("{usuario}.{servicio}");
+    let cuenta = nombre.strip_suffix(&format!(".{SERVICIO}"))?;
+    (!cuenta.is_empty()).then(|| cuenta.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saca_la_cuenta_aunque_la_libreria_parta_en_el_ultimo_punto() {
+        // Así lo devuelve la búsqueda de verdad.
+        assert_eq!(cuenta_de_nova("app", "groq-api-key.com.nova").as_deref(), Some("groq-api-key"));
+        assert_eq!(cuenta_de_nova("app", "google_permiso.com.nova").as_deref(), Some("google_permiso"));
+        // Y si algún día la parte bien, también.
+        assert_eq!(cuenta_de_nova("com.nova.app", "tavily").as_deref(), Some("tavily"));
+        // Lo que no es de Nova, no.
+        assert_eq!(cuenta_de_nova("app", "algo.com.otra"), None);
+        assert_eq!(cuenta_de_nova("app", "com.nova"), None);
+    }
+
+    /// En esta compu (solo lee): qué cuentas de Nova hay en el llavero. Muestra
+    /// los nombres, nunca los valores.
+    #[test]
+    #[ignore]
+    fn lista_las_cuentas_de_esta_compu() {
+        let todas = todas().unwrap();
+        println!("{} keys: {:?}", todas.len(), todas.keys().collect::<Vec<_>>());
+        assert!(!todas.is_empty());
+    }
 }
