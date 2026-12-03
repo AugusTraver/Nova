@@ -460,7 +460,7 @@ Pantalla de ajustes (dentro del panel) para: atajo, proveedor y modelo de IA y s
 
 ## 9. Fuera del alcance (por ahora)
 - Multiusuario o cuentas.
-- Una app nativa para el celular (v0.9.2 es una página web que sirve Nova misma).
+- Una app nativa para el celular (v0.9.3 es una página web que sirve Nova misma).
 - Hardware externo.
 - Widgets redimensionables (mejora futura).
 

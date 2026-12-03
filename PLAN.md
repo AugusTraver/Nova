@@ -179,16 +179,22 @@ Acá Nova solo **abre** cosas: no lee la página ni contesta con lo que dice. Es
 
 **Estado:** implementada e instalada (en `Documentos\Nova`), detalle en SPEC 10. Falta el criterio de terminado: reiniciar Windows y ver que arranque sola, y la semana de uso. También queda medir el reposo sin "Oye Nova" (SPEC 10.6).
 
-## v0.9.1 — Nova en Supabase y una interfaz mejor
-**Objetivo:** que dos compus (o más) compartan los mismos datos (lo que cambio en una aparece en la otra) y que el panel se vea y se use mejor. (Pedido durante v0.9; hasta acá, "Exportar mis datos" hace una copia, no una base compartida.)
+## v0.9.1 — Nova en Supabase
+**Objetivo:** que dos compus (o más) compartan los mismos datos: lo que cambio en una aparece en la otra. (Pedido durante v0.9; hasta acá, "Exportar mis datos" hace una copia, no una base compartida.)
 - La base en **Supabase** (Postgres, plan gratis), sincronizada con la SQLite local de cada compu: Nova sigue andando sin internet y sube lo pendiente cuando vuelve (como Google Calendar en v0.7.2).
 - A decidir al empezar: qué tablas se comparten (agenda, responsabilidades, materias, ajustes… ¿el historial?), quién gana si se cambió lo mismo en las dos compus, cómo entra cada compu (cuenta de Supabase y Row Level Security para que solo yo lea mis datos) y si las keys se comparten o cada compu tiene las suyas.
 - Ojo: los datos personales salen de la compu (SPEC 8, "Privado") y el plan gratis de Supabase pausa el proyecto tras una semana sin uso. Evaluar también una alternativa sin servidor (una carpeta sincronizada).
-- **Mejorar la interfaz** del panel y de Ajustes, sin salir de "Atmósfera". Qué cambiar exactamente (lo que hoy molesta o se ve mal) se lista al empezar la versión. Las microanimaciones y los sonidos de la estética final siguen en v1.0.
 
-**Terminado cuando:** cargo un evento y una responsabilidad en una compu y aparecen solos en la otra, sin internet las dos siguen andando, y los cambios de interfaz de la lista están hechos.
+**Terminado cuando:** cargo un evento y una responsabilidad en una compu y aparecen solos en la otra, y sin internet las dos siguen andando.
 
-## v0.9.2 — Nova en el celular
+## v0.9.2 — Una interfaz mejor
+**Objetivo:** que el panel y Ajustes se vean y se usen mejor, sin salir de "Atmósfera". (Pedido durante v0.9.)
+- Qué cambiar exactamente (lo que hoy molesta o se ve mal) se lista al empezar la versión y se confirma antes de tocar nada.
+- Las microanimaciones y los sonidos de la estética final siguen en v1.0.
+
+**Terminado cuando:** los cambios de la lista están hechos y probados en la versión instalada.
+
+## v0.9.3 — Nova en el celular
 **Objetivo:** hablarle a Nova desde el teléfono, con la compu prendida.
 - Una página web que sirve Nova misma (sin app ni servidor aparte): escribirle o hablarle ("¿qué tengo hoy?", "agendame…") y ver sus respuestas. Se puede agregar a la pantalla de inicio.
 - Los avisos de Nova llegan también al celular.
@@ -202,7 +208,7 @@ Acá Nova solo **abre** cosas: no lee la página ni contesta con lo que dice. Es
 - Definir la estética final (partiendo de "Atmósfera"): microanimaciones y sonidos sutiles.
 - README con capturas y GIFs para mostrarlo.
 - Conexiones (evaluar MCP, Model Context Protocol, como forma común de conectarlas en vez de programar cada una a mano; cualquier acción que mande o cambie algo afuera, siempre con confirmación):
-  - (El celular pasó a v0.9.2; Gmail y Spotify, a v0.8.)
+  - (El celular pasó a v0.9.3; Gmail y Spotify, a v0.8.)
   - **Google Drive:** buscar y abrir mis apuntes y documentos ("abrí el resumen de Análisis").
   - **GitHub:** cómo vienen mis repos, avisos de issues y pull requests.
   - **Discord:** avisos de mis servidores y mensajes directos.
