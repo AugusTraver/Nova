@@ -460,7 +460,7 @@ Pantalla de ajustes (dentro del panel) para: atajo, proveedor y modelo de IA y s
 
 ## 9. Fuera del alcance (por ahora)
 - Multiusuario o cuentas.
-- Una app nativa para el celular (v0.9.3 es una página web que sirve Nova misma).
+- Una app nativa para el celular (v0.9.2 es una página web que sirve Nova misma).
 - Hardware externo.
 - Widgets redimensionables (mejora futura).
 
@@ -507,7 +507,7 @@ Pantalla de ajustes (dentro del panel) para: atajo, proveedor y modelo de IA y s
 - **No se optimizó nada:** la apertura y los fps sobran y el procesador en reposo es casi cero. Si la memoria molesta, las opciones son cerrar Piper con el panel cerrado (144 MB; tarda un poco más la primera frase) o no tener Whisper abierto esperando "Oye Nova" (1,8 GB; los "Oye Nova" dudosos tardarían ~1 s más en confirmarse o se perderían). Queda a decidir.
 
 ### 10.7 Llevar Nova a otra compu (respaldo)
-- **Qué hace:** Ajustes > Datos > "Llevar Nova a otra compu". "Exportar mis datos" guarda un archivo `.nova` con todo lo tuyo: la base entera (agenda, responsabilidades, materias, ajustes, perfil, widgets, historial), las keys del llavero y los permisos de Google y Spotify (así no hay que reconectar). "Cargar datos" lo pone en otra Nova (o en la misma) y la reinicia. Es una **copia**, no una base compartida: después cada compu sigue por su lado (salvo los eventos, que van y vienen por Google Calendar). Compartir de verdad es v0.9.1.
+- **Qué hace:** Ajustes > Datos > "Llevar Nova a otra compu". "Exportar mis datos" guarda un archivo `.nova` con todo lo tuyo: la base entera (agenda, responsabilidades, materias, ajustes, perfil, widgets, historial), las keys del llavero y los permisos de Google y Spotify (así no hay que reconectar). "Cargar datos" lo pone en otra Nova (o en la misma) y la reinicia. Es una **copia**, no una base compartida: después cada compu sigue por su lado (salvo los eventos, que van y vienen por Google Calendar).
 - **Cifrado con tu contraseña** (pedido del dueño; las keys no pueden ir a un archivo en texto plano): `dominio/respaldo.rs`, puro y con tests. Argon2id convierte la contraseña (al menos 8 letras) en una clave, con una sal al azar; ChaCha20-Poly1305 cifra y detecta cualquier cambio (un byte tocado o una contraseña mala no abren nada). Las librerías `argon2` y `chacha20poly1305` son Rust puro, de RustCrypto. Sin la contraseña no se recupera.
 - **El archivo:** `NOVARESP`, el formato (1), la sal, el nonce y lo cifrado. Adentro: una cabecera en JSON (fecha, versión de Nova, versión de la base, las keys) y la base SQLite tal cual.
 - **Exportar** (`respaldo.rs`): `VACUUM INTO` arma una copia coherente de la base aunque Nova esté escribiendo; se guarda a un temporal y se renombra. El diálogo "Guardar como" pide el permiso `dialog:allow-save`.
