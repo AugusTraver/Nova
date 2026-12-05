@@ -177,7 +177,7 @@ Acá Nova solo **abre** cosas: no lee la página ni contesta con lo que dice. Es
 
 **Terminado cuando:** instalo Nova, reinicio Windows, arranca sola, "Oye Nova" la abre, me llega un aviso que dice "Nova" y la uso una semana sin abrir la terminal.
 
-**Estado:** implementada e instalada (en `Documentos\Nova`), detalle en SPEC 10. Falta el criterio de terminado: reiniciar Windows y ver que arranque sola, y la semana de uso. También queda medir el reposo sin "Oye Nova" (SPEC 10.6).
+**Estado:** cerrada el 5 de diciembre de 2026 (detalle en SPEC 10). La di por terminada sin completar la semana de uso; el reposo sin "Oye Nova" quedó sin medir (SPEC 10.6). Instalada en `Documentos\Nova`. Después de v0.9.1 se vuelve a armar el instalador con lo nuevo.
 
 ## v0.9.1 — Nova en Supabase
 **Objetivo:** que dos compus (o más) compartan los mismos datos: lo que cambio en una aparece en la otra. (Pedido durante v0.9; hasta acá, "Exportar mis datos" hace una copia, no una base compartida.)

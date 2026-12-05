@@ -512,6 +512,7 @@ Pantalla de ajustes (dentro del panel) para: atajo, proveedor y modelo de IA y s
 - **El archivo:** `NOVARESP`, el formato (1), la sal, el nonce y lo cifrado. Adentro: una cabecera en JSON (fecha, versión de Nova, versión de la base, las keys) y la base SQLite tal cual.
 - **Exportar** (`respaldo.rs`): `VACUUM INTO` arma una copia coherente de la base aunque Nova esté escribiendo; se guarda a un temporal y se renombra. El diálogo "Guardar como" pide el permiso `dialog:allow-save`.
 - **Cargar:** descifra, revisa la base (`quick_check`, que no sea de una Nova más nueva) y recién ahí la copia encima de la que está en uso con la API de copia de SQLite (con el candado tomado), la pone al día con las migraciones, borra las keys de esta Nova y guarda las del respaldo. Pide confirmación ("Reemplaza todo lo de esta Nova") y después Nova se reinicia (`reiniciar_nova`), así nada queda en memoria con lo de antes.
+- **Las keys en el llavero:** Windows guarda cada una como `<cuenta>.com.nova.app` y la búsqueda de `windows-native-keyring-store` parte ese nombre en el último punto (servicio `app`, usuario `<cuenta>.com.nova`). `llavero::cuenta_de_nova` vuelve a armar el nombre entero y le saca `.com.nova.app`. (El primer instalador de 0.9.0 comparaba el servicio y exportaba 0 keys; el registro dice cuántas exportó.)
 - Los modelos de voz no van en el archivo (1,4 GB): en la otra compu se bajan desde Ajustes > Voz.
 - **En el navegador:** `apiMemoria` hace como que exporta y carga; la contraseña `mala1234` hace de equivocada.
 
