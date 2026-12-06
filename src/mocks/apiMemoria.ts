@@ -694,6 +694,14 @@ export function crearApiMemoria(): Api {
         ? esperar("Anda. Este mes usaste 12 de 1.000 créditos (una búsqueda gasta 1).")
         : Promise.reject({ tipo: "validacion", mensaje: "Me falta la key del buscador (va en Ajustes)." }),
     obtenerGoogle: () => esperar(google),
+    // `?sinmusica` hace que no suene nada (la isla muestra la compu).
+    estadoIsla: () =>
+      esperar({
+        compu: { cpu: 18 + Math.round(Math.random() * 10), memoria: 54, bateria: { porcentaje: 82, enchufada: false } },
+        sonando: new URLSearchParams(window.location.search).has("sinmusica")
+          ? null
+          : { titulo: "Mariposa Tecknicolor", artistas: ["Fito Páez"], sonando: true, donde: "Spotify" },
+      }),
     obtenerSpotify: () => esperar(spotify),
     guardarClienteSpotify: (id) => {
       if (id.trim() && !/^[0-9a-f]{32}$/i.test(id.trim())) {

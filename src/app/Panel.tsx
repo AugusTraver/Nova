@@ -17,6 +17,7 @@ import { ResumenDelDia } from "../widgets/ResumenDelDia";
 import { Ajustes } from "./Ajustes";
 import { varianteSoloOpacidad, varianteVelo, varianteZona } from "./animaciones";
 import { BarraEntrada } from "./BarraEntrada";
+import { Isla } from "./Isla";
 import { Respuesta } from "./Respuesta";
 import { cambioDeVista } from "../widgets/animacionWidget";
 import { Orbita, usePunteroSuave } from "./Orbita";
@@ -136,8 +137,11 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta }: PanelProps) {
         style={{ top: CENTRO_Y, width: `calc(${RADIO} * 2.4)`, height: `calc(${RADIO} * 2.4)` }}
       />
 
+      {/* Arriba, al medio: la isla */}
+      <Isla abierto={abierto} />
+
       {/* Arriba a la izquierda: el saludo y Boca */}
-      <div className="absolute flex flex-col gap-7" style={{ top: ARRIBA, left: "var(--spacing-margen)", width: ANCHO_IZQUIERDA }}>
+      <div className="flota absolute flex flex-col gap-7" style={{ top: ARRIBA, left: "var(--spacing-margen)", width: ANCHO_IZQUIERDA }}>
         <Orbita {...orbita} arrastre={arrastre("resumen")} lado="izquierda" posicion={EN_COLUMNA} profundidad={6} retraso={0.04} vaiven={11}>
           <Atenuable {...estado()}>
             <ResumenDelDia ahora={ahora} />
@@ -151,7 +155,7 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta }: PanelProps) {
       </div>
 
       {/* Arriba a la derecha: pendientes y noticias */}
-      <div className="absolute flex flex-col gap-7" style={{ top: ARRIBA, right: "var(--spacing-margen)", width: ANCHO_DERECHA }}>
+      <div className="flota absolute flex flex-col gap-7" style={{ top: ARRIBA, right: "var(--spacing-margen)", width: ANCHO_DERECHA }}>
         <Orbita
           {...orbita}
           arrastre={arrastre("responsabilidades")}
@@ -177,7 +181,7 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta }: PanelProps) {
       <Orbita
         {...orbita}
         arrastre={arrastre("calendario")}
-        className={alFrente("calendario")}
+        className={`flota ${alFrente("calendario")}`}
         lado="izquierda"
         posicion={{ top: ABAJO, left: "var(--spacing-margen)", width: ANCHO_IZQUIERDA }}
         profundidad={14}
@@ -193,7 +197,7 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta }: PanelProps) {
       <Orbita
         {...orbita}
         arrastre={arrastre("facu")}
-        className={alFrente("facu")}
+        className={`flota ${alFrente("facu")}`}
         lado="derecha"
         posicion={{ top: ABAJO, right: "var(--spacing-margen)", width: ANCHO_DERECHA }}
         profundidad={10}

@@ -4,6 +4,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { enTauri } from "../app/puenteTauri";
 import { crearApiMemoria } from "../mocks/apiMemoria";
+import type { EstadoIsla } from "./isla";
 import type {
   Ajustes,
   AjustesGmail,
@@ -171,6 +172,8 @@ export interface Api {
   reanudarEscucha(): Promise<void>;
   /** Ajustes se abrió o se cerró: mientras está abierto, Nova no escucha (v0.8). */
   pausaPorAjustes(abierto: boolean): Promise<void>;
+  /** La isla del panel (v0.9.1): procesador, memoria, batería y lo que suena. */
+  estadoIsla(): Promise<EstadoIsla>;
   /** Spotify (v0.8): conectar con PKCE; el ID del cliente va al llavero. */
   obtenerSpotify(): Promise<VistaSpotify>;
   guardarClienteSpotify(id: string): Promise<VistaSpotify>;
@@ -305,6 +308,7 @@ const apiTauri: Api = {
   pausarEscucha: () => invoke("pausar_escucha"),
   reanudarEscucha: () => invoke("reanudar_escucha"),
   pausaPorAjustes: (abierto) => invoke("pausa_por_ajustes", { abierto }),
+  estadoIsla: () => invoke("estado_isla"),
   obtenerSpotify: () => invoke("obtener_spotify"),
   guardarClienteSpotify: (id) => invoke("guardar_cliente_spotify", { id }),
   conectarSpotify: () => invoke("conectar_spotify"),

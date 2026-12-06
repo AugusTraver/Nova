@@ -109,6 +109,81 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 /* Vaivén lento de los widgets que orbitan la esfera (ver Orbita.tsx) */
+/*
+ * La isla de arriba (v0.9.1): una pastilla negra que cambia de forma según
+ * lo que muestra (data-isla). Con la música, al pasar el mouse o con el
+ * foco se abre y muestra la compu.
+ */
+.isla {
+  height: 36px;
+  width: 300px;
+  border-radius: 18px;
+  background: var(--color-isla);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  transition:
+    width 0.5s var(--ease-salida),
+    height 0.5s var(--ease-salida),
+    border-radius 0.5s var(--ease-salida),
+    background 0.5s;
+}
+.isla[data-isla="compu"] {
+  width: 340px;
+}
+.isla[data-isla="musica"]:hover,
+.isla[data-isla="musica"]:focus-visible {
+  width: 520px;
+  height: 100px;
+  border-radius: 28px;
+}
+.isla[data-isla="proximo"],
+.isla[data-isla="sinRed"] {
+  width: 420px;
+  height: 44px;
+  border-radius: 22px;
+}
+.isla[data-isla="gol"] {
+  width: 560px;
+  height: 64px;
+  border-radius: 32px;
+  background: linear-gradient(90deg, var(--color-gol-azul), var(--color-gol-azul-hondo));
+}
+.isla .desplegable {
+  max-height: 0;
+  opacity: 0;
+  transition:
+    max-height 0.3s var(--ease-salida),
+    opacity 0.3s var(--ease-salida);
+}
+.isla[data-isla="musica"]:hover .desplegable,
+.isla[data-isla="musica"]:focus-visible .desplegable {
+  max-height: 40px;
+  opacity: 1;
+}
+@keyframes onda {
+  to {
+    transform: scaleY(0.4);
+  }
+}
+.ondas i {
+  width: 3px;
+  border-radius: 2px;
+  background: var(--color-ok);
+  animation: onda 1s ease-in-out infinite alternate;
+}
+.ondas.pausa i,
+.pausado .ondas i {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .isla,
+  .isla .desplegable {
+    transition: none;
+  }
+  .ondas i {
+    animation: none;
+  }
+}
+
 @keyframes vaiven {
   0%,
   100% {
