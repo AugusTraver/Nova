@@ -39,7 +39,7 @@ export function BarraEntrada({ abierto }: { abierto: boolean }) {
           setTexto("");
         }
       }}
-      className="w-full max-w-[30rem] cursor-text"
+      className="flex h-[52px] w-full cursor-text items-center rounded-2xl bg-campo px-[18px] shadow-[inset_0_0_0_1px_var(--color-tinta-4),0_10px_30px_rgb(0_0_0/0.25)] transition-shadow duration-200 focus-within:shadow-[inset_0_0_0_1px_var(--color-acento),0_0_0_4px_var(--color-acento-suave)]"
     >
       <input
         ref={campo}
@@ -54,7 +54,7 @@ export function BarraEntrada({ abierto }: { abierto: boolean }) {
         enterKeyHint="send"
         placeholder="Pedile algo a Nova"
         spellCheck={false}
-        className="w-full border-b border-tinta-4 bg-transparent pb-2.5 text-center font-display text-[24px] font-[350] text-tinta caret-tinta-2 outline-none transition-colors duration-200 placeholder:italic placeholder:text-tinta-3 focus:border-tinta-3 focus-visible:outline-none"
+        className="w-full bg-transparent text-[16px] text-tinta caret-acento outline-none placeholder:text-tinta-2 focus-visible:outline-none"
       />
     </form>
   );

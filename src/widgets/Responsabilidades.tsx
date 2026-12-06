@@ -13,7 +13,7 @@ import { FormularioResponsabilidad } from "./responsabilidades/FormularioRespons
 
 /** Cuánto se queda tachada una recién hecha antes de irse (y se puede deshacer). */
 const PERMANENCIA_MS = 1800;
-const MAXIMO_VISIBLES = 7;
+const MAXIMO_VISIBLES = 4;
 
 function vencimiento(r: Responsabilidad, ahora: Date): { texto: string; clase: string } {
   if (!r.fechaLimite) return { texto: "", clase: "" };

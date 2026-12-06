@@ -1,12 +1,10 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { type ReactNode, useEffect } from "react";
-import { Esfera } from "../esfera/Esfera";
 import { useAhora } from "../lib/useAhora";
 import { esferaSegun } from "../lib/voz";
 import { useAsistente } from "../store/asistente";
 import { useDisposicion } from "../store/disposicion";
 import type { IdWidget } from "../lib/tipos";
-import { useDatos } from "../store/datos";
 import { useVoz } from "../store/voz";
 import { type Edicion, usePanel } from "../store/panel";
 import { useCielo } from "../theme/useCielo";
@@ -17,11 +15,12 @@ import { Noticias } from "../widgets/Noticias";
 import { Responsabilidades } from "../widgets/Responsabilidades";
 import { ResumenDelDia } from "../widgets/ResumenDelDia";
 import { Ajustes } from "./Ajustes";
-import { varianteEsfera, varianteHalo, varianteSoloOpacidad, varianteVelo, varianteZona } from "./animaciones";
+import { varianteSoloOpacidad, varianteVelo, varianteZona } from "./animaciones";
 import { BarraEntrada } from "./BarraEntrada";
 import { Respuesta } from "./Respuesta";
 import { cambioDeVista } from "../widgets/animacionWidget";
 import { Orbita, usePunteroSuave } from "./Orbita";
+import { CENTRO_Y as CENTRO_ESFERA, Nova } from "../nova/Nova";
 
 interface PanelProps {
   abierto: boolean;
@@ -32,24 +31,28 @@ interface PanelProps {
 
 
 /*
- * Geometría de la órbita. Todo se mide desde el centro de la esfera para que
- * los widgets la rodeen en arco: los que están a la altura del centro quedan
- * más cerca, los de arriba y abajo más lejos.
+ * Geometría "esquinas": la esfera en el centro, el río cruzándola, y un
+ * grupo de widgets en cada esquina. Las medidas son relativas al panel (cq).
+ * El radio copia a `radioEsfera` (src/nova/particulas.ts), que usa el canvas.
  */
-const CENTRO_Y = "47%";
-const RADIO = "min(20cqh, 230px)";
-const ANCHO_WIDGET = "min(360px, 23cqw)";
-const ANCHO_EN_VIVO = "min(420px, 27cqw)";
-const aDistancia = (extra: string) => `calc(50% + ${RADIO} + ${extra})`;
+const CENTRO_Y = `${CENTRO_ESFERA * 100}%`;
+const RADIO = "min(130px, max(64px, min(13cqh, 8.5cqw)))";
+const ARRIBA = "8cqh";
+const ABAJO = "62cqh";
+const ANCHO_IZQUIERDA = "min(400px, 27cqw)";
+const ANCHO_DERECHA = "min(350px, 24cqw)";
+/** Las columnas se apilan; el widget adentro deja de ser absoluto. */
+const EN_COLUMNA = { position: "relative" } as const;
 
 /**
- * Layout en dirección "Atmósfera": el panel es un cielo translúcido según la
- * hora, la esfera es su fuente de luz y los widgets la orbitan (saludo arriba,
- * agenda y facu a la izquierda, Boca y pendientes a la derecha, noticias al pie).
- * Clic en el cielo vacío cierra.
+ * Layout "esfera y río" (v0.9.1): el panel es un vidrio oscuro; Nova es una
+ * esfera de partículas en el centro que se alimenta de un río que cruza la
+ * pantalla, y los widgets ocupan las esquinas (saludo y Boca arriba a la
+ * izquierda, pendientes y noticias arriba a la derecha, agenda y facu abajo).
+ * Clic en el vidrio vacío cierra.
  *
  * El panel queda siempre montado (no se desmonta al cerrar) para que abrir sea
- * instantáneo: no hay que recrear el contexto WebGL de la esfera cada vez.
+ * instantáneo.
  */
 /**
  * Mientras se edita algo, el resto del panel se apaga y deja de responder al
@@ -78,8 +81,8 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta }: PanelProps) {
   );
   const goles = usePanel((s) => s.goles);
   const despertares = usePanel((s) => s.despertares);
-  // En vivo, el widget de fútbol se ensancha un poco (hacia afuera de la órbita).
-  const futbolEnVivo = useDatos((s) => s.futbol?.datos?.equipos.some((e) => e.enVivo !== null) ?? false);
+  // El modo Boca llega en el paso siguiente (día de partido).
+  const boca = false;
   const reducido = useReducedMotion() ?? false;
   const puntero = usePunteroSuave(abierto && !reducido);
   const orbita = { puntero, reducido };
@@ -123,44 +126,78 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta }: PanelProps) {
       // Contenedor de tamaño: las medidas cqw/cqh de la órbita son relativas al panel
       style={{ containerType: "size" }}
     >
-      {/* Arriba: el saludo */}
-      <Orbita
-        {...orbita}
-        arrastre={arrastre("resumen")}
-        lado="arriba"
-        posicion={{ top: "6cqh", left: "50%", width: "min(760px, 60cqw)", marginLeft: "max(-380px, -30cqw)" }}
-        profundidad={6}
-        retraso={0.04}
-        vaiven={11}
-      >
-        <Atenuable {...estado()}>
-          <ResumenDelDia ahora={ahora} />
-        </Atenuable>
-      </Orbita>
+      {/* Nova: la esfera y el río, a pantalla completa y detrás de todo */}
+      <Nova activa={abierto} estado={estadoEsfera} goles={goles} despertares={despertares} momento={momento} boca={boca} />
+      {/* El lugar de la esfera: ningún widget se puede soltar encima */}
+      <div
+        data-obstaculo
+        aria-hidden
+        className="pointer-events-none absolute left-1/2 -translate-x-1/2 -translate-y-1/2"
+        style={{ top: CENTRO_Y, width: `calc(${RADIO} * 2.4)`, height: `calc(${RADIO} * 2.4)` }}
+      />
 
-      {/* Izquierda */}
+      {/* Arriba a la izquierda: el saludo y Boca */}
+      <div className="absolute flex flex-col gap-7" style={{ top: ARRIBA, left: "var(--spacing-margen)", width: ANCHO_IZQUIERDA }}>
+        <Orbita {...orbita} arrastre={arrastre("resumen")} lado="izquierda" posicion={EN_COLUMNA} profundidad={6} retraso={0.04} vaiven={11}>
+          <Atenuable {...estado()}>
+            <ResumenDelDia ahora={ahora} />
+          </Atenuable>
+        </Orbita>
+        <Orbita {...orbita} arrastre={arrastre("futbol")} lado="izquierda" posicion={EN_COLUMNA} profundidad={9} retraso={0.09} vaiven={10}>
+          <Atenuable {...estado()}>
+            <Futbol ahora={ahora} />
+          </Atenuable>
+        </Orbita>
+      </div>
+
+      {/* Arriba a la derecha: pendientes y noticias */}
+      <div className="absolute flex flex-col gap-7" style={{ top: ARRIBA, right: "var(--spacing-margen)", width: ANCHO_DERECHA }}>
+        <Orbita
+          {...orbita}
+          arrastre={arrastre("responsabilidades")}
+          className={alFrente("responsabilidades")}
+          lado="derecha"
+          posicion={EN_COLUMNA}
+          profundidad={12}
+          retraso={0.07}
+          vaiven={8}
+        >
+          <Atenuable {...estado("responsabilidades")}>
+            <Responsabilidades ahora={ahora} />
+          </Atenuable>
+        </Orbita>
+        <Orbita {...orbita} arrastre={arrastre("noticias")} lado="derecha" posicion={EN_COLUMNA} profundidad={8} retraso={0.13} vaiven={13}>
+          <Atenuable {...estado()}>
+            <Noticias ahora={ahora} />
+          </Atenuable>
+        </Orbita>
+      </div>
+
+      {/* Abajo a la izquierda: la agenda */}
       <Orbita
         {...orbita}
         arrastre={arrastre("calendario")}
         className={alFrente("calendario")}
         lado="izquierda"
-        posicion={{ top: "25%", right: aDistancia("3cqw"), width: ANCHO_WIDGET }}
+        posicion={{ top: ABAJO, left: "var(--spacing-margen)", width: ANCHO_IZQUIERDA }}
         profundidad={14}
-        retraso={0.07}
+        retraso={0.11}
         vaiven={9}
       >
         <Atenuable {...estado("calendario")}>
           <Calendario ahora={ahora} />
         </Atenuable>
       </Orbita>
+
+      {/* Abajo a la derecha: la facu */}
       <Orbita
         {...orbita}
         arrastre={arrastre("facu")}
         className={alFrente("facu")}
-        lado="izquierda"
-        posicion={{ top: "58%", right: aDistancia("8cqw"), width: ANCHO_WIDGET }}
+        lado="derecha"
+        posicion={{ top: ABAJO, right: "var(--spacing-margen)", width: ANCHO_DERECHA }}
         profundidad={10}
-        retraso={0.12}
+        retraso={0.15}
         vaiven={12}
       >
         <Atenuable {...estado("facu")}>
@@ -168,63 +205,14 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta }: PanelProps) {
         </Atenuable>
       </Orbita>
 
-      {/* Derecha */}
-      <Orbita
-        {...orbita}
-        arrastre={arrastre("futbol")}
-        lado="derecha"
-        posicion={{
-          top: "19%",
-          left: aDistancia("6cqw"),
-          width: futbolEnVivo ? ANCHO_EN_VIVO : ANCHO_WIDGET,
-          transition: "width 450ms cubic-bezier(0.22, 1, 0.36, 1)",
-        }}
-        profundidad={11}
-        retraso={0.09}
-        vaiven={10}
-      >
-        <Atenuable {...estado()}>
-          <Futbol ahora={ahora} />
-        </Atenuable>
-      </Orbita>
-      <Orbita
-        {...orbita}
-        arrastre={arrastre("responsabilidades")}
-        className={alFrente("responsabilidades")}
-        lado="derecha"
-        posicion={{ top: "53%", left: aDistancia("3cqw"), width: ANCHO_WIDGET }}
-        profundidad={15}
-        retraso={0.11}
-        vaiven={8}
-      >
-        <Atenuable {...estado("responsabilidades")}>
-          <Responsabilidades ahora={ahora} />
-        </Atenuable>
-      </Orbita>
-
-      {/* Abajo: noticias */}
-      <Orbita
-        {...orbita}
-        arrastre={arrastre("noticias")}
-        lado="abajo"
-        posicion={{ bottom: "5cqh", left: "50%", width: "min(820px, 56cqw)", marginLeft: "max(-410px, -28cqw)" }}
-        profundidad={5}
-        retraso={0.15}
-        vaiven={13}
-      >
-        <Atenuable {...estado(undefined, true)}>
-          <Noticias ahora={ahora} />
-        </Atenuable>
-      </Orbita>
-
-      {/* Ajustes: ocupan el lugar de la columna izquierda mientras el resto se apaga */}
+      {/* Ajustes: ocupan la esquina izquierda mientras el resto se apaga */}
       <AnimatePresence>
         {edicion === "ajustes" && (
           <motion.div
             key="ajustes"
             {...cambioDeVista}
             className="absolute z-10 overflow-y-auto overflow-x-hidden px-2"
-            style={{ top: "22%", right: aDistancia("3cqw"), width: "min(440px, 30cqw)", maxHeight: "70cqh" }}
+            style={{ top: ARRIBA, left: "var(--spacing-margen)", width: "min(440px, 30cqw)", maxHeight: "84cqh" }}
             onClick={(e) => e.stopPropagation()}
           >
             <Ajustes alTerminar={terminarEdicion} />
@@ -247,36 +235,22 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta }: PanelProps) {
         </motion.button>
       )}
 
-      {/* Centro: la esfera, su estado y la barra para escribirle */}
-      <div
-        data-obstaculo
-        className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
-        style={{ top: CENTRO_Y, width: `calc(${RADIO} * 2)`, height: `calc(${RADIO} * 2)` }}
-      >
-        <motion.div
-          aria-hidden
-          className="halo absolute -inset-[70%]"
-          variants={reducido ? varianteSoloOpacidad : varianteHalo}
-        />
-        <motion.div
-          variants={reducido ? varianteSoloOpacidad : varianteEsfera}
-          className="pointer-events-auto absolute inset-0"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <Esfera activa={abierto} momento={momento} estado={estadoEsfera} goles={goles} despertares={despertares} />
-        </motion.div>
-      </div>
-
+      {/* Debajo de la esfera: lo que dice Nova; al pie, la barra para escribirle */}
       <div
         data-obstaculo
         className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 flex-col items-center"
-        style={{ top: `calc(${CENTRO_Y} + ${RADIO} + 8px)`, width: `min(30rem, calc(2 * ${RADIO} + 4cqw))` }}
+        style={{ top: `calc(${CENTRO_Y} + ${RADIO} + 28px)`, width: "min(560px, 38cqw)" }}
       >
         <Respuesta />
-        <motion.div className="pointer-events-auto mt-1 flex w-full justify-center" variants={reducido ? varianteSoloOpacidad : varianteZona(0.1)}>
-          <BarraEntrada abierto={abierto} />
-        </motion.div>
       </div>
+      <motion.div
+        data-obstaculo
+        className="absolute left-1/2 flex -translate-x-1/2 justify-center"
+        style={{ bottom: "5cqh", width: "min(540px, 38cqw)" }}
+        variants={reducido ? varianteSoloOpacidad : varianteZona(0.1)}
+      >
+        <BarraEntrada abierto={abierto} />
+      </motion.div>
     </motion.div>
   );
 }

@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { useState } from "react";
 import { Seccion } from "../components/Seccion";
 import { estadoExterno } from "../lib/externos";
 import {
@@ -18,12 +19,16 @@ import type { Partido, ResumenEquipo } from "../lib/tipos";
 import { useDatos } from "../store/datos";
 import { cambioDeVista } from "./animacionWidget";
 
-/** Cuántos jugadores entran sin empujar al widget de abajo. */
-const JUGADORES_VISIBLES = 4;
+/** Cuántos jugadores entran sin empujar al widget de abajo (en la esquina hay poco lugar). */
+const JUGADORES_VISIBLES = 2;
 
-/** Boca de protagonista; abajo, la Selección y los jugadores que sigue. */
+/**
+ * Boca de protagonista. En la esquina queda compacto (debajo pasa el río):
+ * "Más" despliega el último resultado, la Selección y los jugadores que sigue.
+ */
 export function Futbol({ ahora }: { ahora: Date }) {
   const futbol = useDatos((s) => s.futbol);
+  const [abierto, setAbierto] = useState(false);
   const estado = estadoExterno(futbol, ahora);
   const vista = futbol?.datos ?? null;
   const boca = vista?.equipos.find((e) => e.clave === "boca") ?? null;
@@ -40,6 +45,19 @@ export function Futbol({ ahora }: { ahora: Date }) {
       titulo={protagonista?.clave === "seleccion" ? "La Selección" : "Boca"}
       detalle={vivo ? <EnVivoEtiqueta /> : boca ? textoPosicion(boca) : undefined}
       className="shrink-0"
+      accion={
+        vista &&
+        !vivo && (
+          <button
+            type="button"
+            onClick={() => setAbierto((a) => !a)}
+            aria-expanded={abierto}
+            className="rounded-md text-[13px] text-tinta-3 transition-colors duration-150 hover:text-tinta-2"
+          >
+            {abierto ? "Menos" : "Más"}
+          </button>
+        )
+      }
     >
       {estado.tipo === "cargando" && <p className="text-[15px] text-tinta-3">Buscando los partidos…</p>}
       {estado.tipo === "sin_datos" && (
@@ -56,14 +74,14 @@ export function Futbol({ ahora }: { ahora: Date }) {
           ) : (
             protagonista && (
               <motion.div key="previa" {...cambioDeVista}>
-                <Previa equipo={protagonista} ahora={ahora} />
+                <Previa equipo={protagonista} ahora={ahora} conUltimo={abierto} />
               </motion.div>
             )
           )}
         </AnimatePresence>
 
-        {vista && (
-          <ul className="mt-5 flex flex-col text-[15px]">
+        {vista && (abierto || vivo) && (
+          <ul className="mt-3 flex flex-col text-[15px]">
             {seleccion && protagonista?.clave !== "seleccion" && <FilaSeleccion equipo={seleccion} ahora={ahora} />}
             {/* En vivo, el partido ocupa el lugar de los jugadores */}
             {!vivo &&
@@ -72,7 +90,7 @@ export function Futbol({ ahora }: { ahora: Date }) {
                   <span className="min-w-0 flex-1 truncate">
                     {j.nombre} {j.club && <span className="text-tinta-3">en {j.club}</span>}
                   </span>
-                  <span className="shrink-0 text-[14px] text-tinta-3">{lineaJugador(j, ahora)}</span>
+                  <span className="shrink-0 text-[14px] text-tinta-2">{lineaJugador(j, ahora)}</span>
                 </li>
               ))}
           </ul>
@@ -93,26 +111,26 @@ function EnVivoEtiqueta() {
   );
 }
 
-/** Próximo partido grande y el último resultado chiquito. */
-function Previa({ equipo, ahora }: { equipo: ResumenEquipo; ahora: Date }) {
+/** El próximo partido y, desplegado, el último resultado. */
+function Previa({ equipo, ahora, conUltimo }: { equipo: ResumenEquipo; ahora: Date; conUltimo: boolean }) {
   const p = equipo.proximo;
   const u = equipo.ultimo;
   return (
     <>
       {p ? (
         <>
-          <p className="font-display text-[38px] font-[380] leading-[1.05] tracking-[-0.015em]">
+          <p className="font-display text-[22px] font-semibold leading-7 tracking-[-0.01em]">
             {nombreCorto(p.local)} <span className="text-tinta-3">y</span> {nombreCorto(p.visitante)}
           </p>
-          <p className="mt-1.5 text-[16px] text-tinta-2">
-            <span className={esHoy(p.fecha, ahora) ? "text-aviso" : ""}>{cuandoJuega(p.fecha, ahora)}</span>
+          <p className="mt-1 text-[15px] text-tinta-2">
+            <span className={esHoy(p.fecha, ahora) ? "text-acento" : ""}>{cuandoJuega(p.fecha, ahora)}</span>
             <span className="text-tinta-3"> · {competenciaConFase(p)}</span>
           </p>
         </>
       ) : (
-        <p className="font-display text-[26px] font-[380] text-tinta-2">Sin partidos a la vista</p>
+        <p className="text-[17px] text-tinta-2">Sin partidos a la vista</p>
       )}
-      {u && <p className="mt-1 text-[14px] text-tinta-3">{textoResultado(u, equipo.id)}</p>}
+      {u && conUltimo && <p className="mt-1 text-[14px] text-tinta-2">{textoResultado(u, equipo.id)}</p>}
     </>
   );
 }
@@ -128,7 +146,7 @@ function EnVivo({ partido: p }: { partido: Partido }) {
       </p>
       <div aria-hidden className="grid grid-cols-[1fr_auto_1fr] items-baseline gap-3">
         <span className="truncate text-[17px] text-tinta-2">{nombreCorto(p.local)}</span>
-        <span className="font-display text-[56px] font-[380] leading-none tracking-[-0.02em] tabular-nums">
+        <span className="font-display text-[44px] font-semibold leading-none tracking-[-0.02em] tabular-nums">
           {golesDe(p, p.local.id)}
           <span className="px-2 text-tinta-3">–</span>
           {golesDe(p, p.visitante.id)}
