@@ -6,6 +6,7 @@ pub mod compu;
 pub mod disposicion;
 pub mod estado_compu;
 pub mod fechas_relativas;
+pub mod fotos;
 pub mod futbol;
 pub mod gmail;
 pub mod hablar;
