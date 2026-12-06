@@ -123,6 +123,8 @@ pub fn run() {
             comandos::obtener_spotify,
             comandos::estado_isla,
             comandos::fotos_boca,
+            comandos::obtener_interfaz,
+            comandos::guardar_interfaz,
             comandos::guardar_cliente_spotify,
             comandos::conectar_spotify,
             comandos::cancelar_conexion_spotify,

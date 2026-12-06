@@ -692,6 +692,25 @@ pub fn guardar_disposicion(db: State<'_, Db>, disposicion: Disposicion) -> Resul
     Ok(disposicion)
 }
 
+// ---------- Interfaz (v0.9.1) ----------
+
+/// `None` la primera vez (todavía no se eligió nada).
+#[tauri::command]
+pub fn obtener_interfaz(db: State<'_, Db>) -> Resultado<Option<crate::dominio::interfaz::Interfaz>> {
+    preferencias::interfaz(&db.conexion())
+}
+
+/// Guarda cómo se ve el panel. Devuelve lo guardado.
+#[tauri::command]
+pub fn guardar_interfaz(
+    db: State<'_, Db>,
+    interfaz: crate::dominio::interfaz::Interfaz,
+) -> Resultado<crate::dominio::interfaz::Interfaz> {
+    let interfaz = crate::dominio::interfaz::validar(interfaz).map_err(Error::Validacion)?;
+    preferencias::guardar(&db.conexion(), preferencias::INTERFAZ, &interfaz)?;
+    Ok(interfaz)
+}
+
 /// "Probar conexión" en Ajustes: un pedido mínimo al proveedor elegido.
 #[tauri::command]
 pub async fn probar_conexion(db: State<'_, Db>) -> Resultado<()> {
