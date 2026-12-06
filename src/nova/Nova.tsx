@@ -32,11 +32,17 @@ interface NovaProps {
   /** Cambia los colores (la hora y el día de Boca los definen en tokens.css). */
   momento: Momento;
   boca: boolean;
+  /** Sin río: la esfera sola. */
+  rio?: boolean;
+  /** Un cuadro quieto (como con "reducir movimiento"). */
+  quieta?: boolean;
+  /** Para volver a leer los colores cuando cambia el acento. */
+  acento?: string;
 }
 
-/** "255, 204, 26" de una variable CSS. */
-function leerRgb(nombre: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(nombre).trim() || "255, 255, 255";
+/** "255, 204, 26" de una variable CSS (la del tema del panel donde está el canvas). */
+function leerRgb(el: Element, nombre: string): string {
+  return getComputedStyle(el).getPropertyValue(nombre).trim() || "255, 255, 255";
 }
 
 /** "#ff9f0a" → "255, 159, 10" */
@@ -55,7 +61,7 @@ function hexARgb(hex: string): string {
  * gira, se ondula con la voz y el río se ensancha de a poco. Con "reducir
  * movimiento" de Windows queda un cuadro quieto.
  */
-export function Nova({ activa, estado, goles, despertares, momento, boca }: NovaProps) {
+export function Nova({ activa, estado, goles, despertares, momento, boca, rio: conRio = true, quieta = false, acento }: NovaProps) {
   const lienzo = useRef<HTMLCanvasElement>(null);
   // Lo que cambia seguido se lee en cada cuadro sin volver a renderizar.
   const estadoActual = useRef(estado);
@@ -73,34 +79,38 @@ export function Nova({ activa, estado, goles, despertares, momento, boca }: Nova
 
   // Los colores dependen de la hora y del día de Boca (los atributos ya están puestos).
   useEffect(() => {
+    const el = lienzo.current;
+    if (!el) return;
     colores.current = {
-      c1: leerRgb("--particula-1"),
-      c2: leerRgb("--particula-2"),
-      brillo: leerRgb("--particula-brillo"),
-      aviso: hexARgb(getComputedStyle(document.documentElement).getPropertyValue("--color-aviso").trim() || "#ff9f0a"),
+      c1: leerRgb(el, "--particula-1"),
+      c2: leerRgb(el, "--particula-2"),
+      brillo: leerRgb(el, "--particula-brillo"),
+      aviso: hexARgb(getComputedStyle(el).getPropertyValue("--color-aviso").trim() || "#ff9f0a"),
     };
-  }, [momento, boca]);
+  }, [momento, boca, acento]);
 
   useEffect(() => {
     const canvas = lienzo.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx || !activa) return;
-    const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const quieto = quieta || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     let ancho = 0;
     let alto = 0;
     let rio = crearRio(0, 0);
     const esfera = crearEsfera(PUNTOS_ESFERA);
+    // Mide su propio tamaño (no el de la ventana): así también sirve en la vista previa de Ajustes.
     const medir = () => {
-      ancho = window.innerWidth;
-      alto = window.innerHeight;
+      ancho = canvas.clientWidth || window.innerWidth;
+      alto = canvas.clientHeight || window.innerHeight;
       canvas.width = ancho * dpr;
       canvas.height = alto * dpr;
       rio = crearRio(Math.round(ancho * GOTAS_POR_PX), ancho);
     };
     medir();
-    window.addEventListener("resize", medir);
+    const observador = new ResizeObserver(medir);
+    observador.observe(canvas);
 
     // Estado de la animación (todo se acerca suave a su meta).
     let t = 0;
@@ -160,12 +170,14 @@ export function Nova({ activa, estado, goles, despertares, momento, boca }: Nova
 
       // Una franja oscura muy suave detrás del río y un pozo detrás de la esfera:
       // así se ven sobre cualquier fondo (también sobre las fotos de Boca).
-      const franja = ctx.createLinearGradient(0, cy - 150, 0, cy + 150);
-      franja.addColorStop(0, "rgba(4, 14, 52, 0)");
-      franja.addColorStop(0.5, `rgba(4, 14, 52, ${boca ? 0.5 : 0.22})`);
-      franja.addColorStop(1, "rgba(4, 14, 52, 0)");
-      ctx.fillStyle = franja;
-      ctx.fillRect(0, cy - 150, ancho, 300);
+      if (conRio) {
+        const franja = ctx.createLinearGradient(0, cy - 150, 0, cy + 150);
+        franja.addColorStop(0, "rgba(4, 14, 52, 0)");
+        franja.addColorStop(0.5, `rgba(4, 14, 52, ${boca ? 0.5 : 0.22})`);
+        franja.addColorStop(1, "rgba(4, 14, 52, 0)");
+        ctx.fillStyle = franja;
+        ctx.fillRect(0, cy - 150, ancho, 300);
+      }
       let g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R0 * 1.9);
       g.addColorStop(0, "rgba(3, 10, 36, 0.62)");
       g.addColorStop(0.6, "rgba(3, 10, 36, 0.4)");
@@ -184,10 +196,10 @@ export function Nova({ activa, estado, goles, despertares, momento, boca }: Nova
       const p2 = gol > 0.05 ? "190, 214, 255" : c2;
 
       // Donde el río toca la esfera brilla un poco más.
-      for (const [lx, f] of [
+      for (const [lx, f] of (conRio ? [
         [cx - R0 * 0.92, 1],
         [cx + R0 * 0.92, 0.8],
-      ] as const) {
+      ] : []) as [number, number][]) {
         const b = ctx.createRadialGradient(lx, cy, 0, lx, cy, 26 + 18 * ensanche);
         b.addColorStop(0, `rgba(${p1}, ${(0.18 + 0.3 * voz) * f})`);
         b.addColorStop(1, `rgba(${p1}, 0)`);
@@ -198,7 +210,7 @@ export function Nova({ activa, estado, goles, despertares, momento, boca }: Nova
       // Río
       const vel = 60 * (1 + 0.4 * voz) * ritmo;
       let colorActual = "";
-      for (const gota of rio) {
+      for (const gota of conRio ? rio : []) {
         if (!quieto) gota.x += gota.velocidad * vel * delta;
         if (gota.x > ancho) {
           gota.x -= ancho;
@@ -278,11 +290,11 @@ export function Nova({ activa, estado, goles, despertares, momento, boca }: Nova
     return () => {
       cancelAnimationFrame(cuadro);
       window.clearTimeout(espera);
-      window.removeEventListener("resize", medir);
+      observador.disconnect();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     };
-  }, [activa, boca]);
+  }, [activa, boca, conRio, quieta]);
 
   return <canvas ref={lienzo} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />;
 }

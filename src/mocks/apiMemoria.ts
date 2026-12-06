@@ -3,6 +3,7 @@
 // se generan): la fuente de verdad es src-tauri.
 import { avisarCambiosLocal } from "../app/puenteTauri";
 import type { Api } from "../lib/api";
+import type { Interfaz } from "../lib/interfaz";
 import { aFecha, aIsoLocal, desdeFecha, sumarDias } from "../lib/fechas";
 import type {
   Ajustes,
@@ -694,6 +695,15 @@ export function crearApiMemoria(): Api {
         ? esperar("Anda. Este mes usaste 12 de 1.000 créditos (una búsqueda gasta 1).")
         : Promise.reject({ tipo: "validacion", mensaje: "Me falta la key del buscador (va en Ajustes)." }),
     obtenerGoogle: () => esperar(google),
+    // La interfaz se guarda en el navegador para que sobreviva a recargar la página.
+    obtenerInterfaz: () => {
+      const guardada = localStorage.getItem("nova-interfaz");
+      return esperar(guardada ? (JSON.parse(guardada) as Interfaz) : null);
+    },
+    guardarInterfaz: (interfaz) => {
+      localStorage.setItem("nova-interfaz", JSON.stringify(interfaz));
+      return esperar(interfaz);
+    },
     // `?sinmusica` hace que no suene nada (la isla muestra la compu).
     estadoIsla: () =>
       esperar({

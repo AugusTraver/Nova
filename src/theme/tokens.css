@@ -3,9 +3,8 @@
  *
  * El panel es un vidrio oscuro sobre el escritorio. En el centro, Nova es una
  * esfera de partículas que se alimenta de un río que cruza la pantalla de
- * izquierda a derecha (src/nova/). La hora del día ya no cambia el fondo:
- * solo tiñe las partículas (bloques `:root[data-cielo="..."]`). Los días que
- * juega Boca, todo pasa a azul y oro (`:root[data-boca]`).
+ * izquierda a derecha (src/nova/). La hora del día tiñe las partículas y
+ * los días que juega Boca todo pasa a azul y oro (bloques `.tema[...]`).
  *
  * Los componentes usan las utilidades de Tailwind generadas (text-tinta,
  * text-tinta-2, bg-tinta-4...). Las partículas leen las variables `--particula-*`
@@ -23,6 +22,8 @@
   --color-vidrio: rgb(14 16 22 / 0.76);
   --color-halo-texto: rgb(10 12 18 / 0.85);
   --color-isla: #000;
+  /* Las tarjetas de los widgets (si se eligen en Interfaz) */
+  --color-tarjeta: rgb(20 24 34 / 0.55);
   /* El campo para escribirle a Nova */
   --color-campo: rgb(255 255 255 / 0.07);
 
@@ -70,46 +71,86 @@
   --spacing-margen: 4.5rem;
 }
 
+/* Para los controles nativos (calendario de los campos de fecha, etc.) */
 :root {
-  /* Para los controles nativos (calendario de los campos de fecha, etc.) */
   color-scheme: dark;
+}
+
+/*
+ * Lo que cambia según la interfaz elegida (Ajustes > Interfaz) se declara en
+ * `.tema`, que va en la raíz de cada panel: así la vista previa de Ajustes
+ * puede tener su propio tema adentro del panel. Los atributos los pone
+ * Panel.tsx: data-cielo (la hora), data-acento, data-fondo, data-letra y
+ * data-boca. Se repiten acá los valores de @theme que cambian.
+ */
+.tema {
+  --color-vidrio: rgb(14 16 22 / 0.76);
+  --color-halo-texto: rgb(10 12 18 / 0.85);
+  --color-acento: #0a84ff;
+  --color-acento-suave: color-mix(in oklab, var(--color-acento) 25%, transparent);
+  --color-resalte: color-mix(in oklab, var(--color-acento) 28%, transparent);
+  --color-aviso: #ff9f0a;
+  --font-display: "Geist Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Geist Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   /* Partículas: color principal, segundo color y el brillo de la esfera (noche) */
   --particula-1: 120, 160, 255;
   --particula-2: 200, 218, 255;
   --particula-brillo: 70, 110, 255;
   /* Velo sobre las fotos del día de Boca */
   --velo-boca: 6, 22, 80;
+  font-family: var(--font-sans);
 }
 
 /* La hora del día tiñe las partículas */
-:root[data-cielo="madrugada"] {
+.tema[data-cielo="madrugada"] {
   --particula-1: 176, 164, 255;
   --particula-2: 222, 216, 255;
   --particula-brillo: 130, 110, 255;
 }
-:root[data-cielo="manana"] {
+.tema[data-cielo="manana"] {
   --particula-1: 190, 236, 255;
   --particula-2: 240, 250, 255;
   --particula-brillo: 120, 200, 255;
 }
-:root[data-cielo="mediodia"] {
+.tema[data-cielo="mediodia"] {
   --particula-1: 240, 246, 255;
   --particula-2: 255, 255, 255;
   --particula-brillo: 200, 220, 255;
 }
-:root[data-cielo="tarde"] {
+.tema[data-cielo="tarde"] {
   --particula-1: 255, 206, 160;
   --particula-2: 255, 236, 214;
   --particula-brillo: 255, 170, 110;
 }
-:root[data-cielo="anochecer"] {
+.tema[data-cielo="anochecer"] {
   --particula-1: 255, 168, 200;
   --particula-2: 255, 222, 236;
   --particula-brillo: 230, 120, 170;
 }
 
-/* Día de partido: todo azul y oro (va después de la hora, así le gana) */
-:root[data-boca] {
+/* Color de acento elegido */
+.tema[data-acento="violeta"] {
+  --color-acento: #bf5af2;
+}
+.tema[data-acento="verde"] {
+  --color-acento: #30d158;
+}
+.tema[data-acento="naranja"] {
+  --color-acento: #ff9f0a;
+  --color-aviso: #ff6961;
+}
+.tema[data-acento="oro"] {
+  --color-acento: #ffcc1a;
+}
+
+/* Fondo negro: casi opaco */
+.tema[data-fondo="negro"] {
+  --color-vidrio: rgb(0 0 0 / 0.92);
+  --color-halo-texto: rgb(0 0 0 / 0.9);
+}
+
+/* Día de partido: todo azul y oro (va al final, así le gana a lo anterior) */
+.tema[data-boca] {
   --color-vidrio: rgb(7 22 64 / 0.62);
   --color-halo-texto: rgb(7 22 64 / 0.95);
   --color-acento: #ffcc1a;

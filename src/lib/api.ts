@@ -5,6 +5,7 @@ import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { enTauri } from "../app/puenteTauri";
 import { crearApiMemoria } from "../mocks/apiMemoria";
 import type { EstadoIsla } from "./isla";
+import type { Interfaz } from "./interfaz";
 import type {
   Ajustes,
   AjustesGmail,
@@ -174,6 +175,10 @@ export interface Api {
   pausaPorAjustes(abierto: boolean): Promise<void>;
   /** La isla del panel (v0.9.1): procesador, memoria, batería y lo que suena. */
   estadoIsla(): Promise<EstadoIsla>;
+  /** Cómo se ve el panel (v0.9.1). */
+  /** `null` si todavía no se eligió ninguna. */
+  obtenerInterfaz(): Promise<Interfaz | null>;
+  guardarInterfaz(interfaz: Interfaz): Promise<Interfaz>;
   /** Las fotos del día de Boca, como direcciones que el panel puede mostrar. */
   fotosBoca(): Promise<string[]>;
   /** Spotify (v0.8): conectar con PKCE; el ID del cliente va al llavero. */
@@ -311,6 +316,8 @@ const apiTauri: Api = {
   reanudarEscucha: () => invoke("reanudar_escucha"),
   pausaPorAjustes: (abierto) => invoke("pausa_por_ajustes", { abierto }),
   estadoIsla: () => invoke("estado_isla"),
+  obtenerInterfaz: () => invoke("obtener_interfaz"),
+  guardarInterfaz: (interfaz) => invoke("guardar_interfaz", { interfaz }),
   // Rust da rutas del disco; `convertFileSrc` las pasa al protocolo `asset`.
   fotosBoca: () => invoke<string[]>("fotos_boca").then((rutas) => rutas.map((r) => convertFileSrc(r))),
   obtenerSpotify: () => invoke("obtener_spotify"),
