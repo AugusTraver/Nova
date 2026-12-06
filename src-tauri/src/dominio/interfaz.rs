@@ -15,6 +15,10 @@ pub enum Fondo {
     Vidrio,
     Cielo,
     Negro,
+    /// Casi negro con una retícula fina (Jarvis).
+    Reticula,
+    /// Azul de plano técnico con retícula.
+    Plano,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -23,6 +27,14 @@ pub enum Centro {
     #[default]
     EsferaRio,
     EsferaLuz,
+    /// Anillos de luz, como un reactor (Jarvis, Plano).
+    Reactor,
+    /// Líneas verticales que se mueven con la voz (Datamática).
+    Onda,
+    /// Una franja de luz vertical que late (Púlsar).
+    Pulsar,
+    /// Una franja de polvo de luz (Horizonte, Foco).
+    Polvo,
     Nada,
 }
 
@@ -33,6 +45,10 @@ pub enum Orden {
     Nova,
     Esquinas,
     Orbita,
+    Tablero,
+    Horizonte,
+    Lateral,
+    Foco,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -41,6 +57,8 @@ pub enum Widgets {
     #[default]
     Sueltos,
     Tarjetas,
+    /// Paneles con borde fino y esquinas marcadas.
+    Paneles,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -49,6 +67,8 @@ pub enum Letra {
     #[default]
     Geist,
     Fraunces,
+    /// Geist Mono en todo.
+    Mono,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -60,6 +80,8 @@ pub enum Acento {
     Verde,
     Naranja,
     Oro,
+    Cian,
+    Blanco,
 }
 
 /// Cuándo se pone azul y oro.
@@ -146,5 +168,20 @@ mod tests {
     fn se_guarda_en_camel_case() {
         let texto = serde_json::to_string(&Interfaz::default()).unwrap();
         assert!(texto.contains(r#""centro":"esferaRio""#) && texto.contains(r#""fotosBoca":true"#));
+    }
+
+    #[test]
+    fn entiende_las_piezas_de_los_estilos_nuevos() {
+        let jarvis: Interfaz = serde_json::from_str(
+            r#"{"estilo":"jarvis","fondo":"reticula","centro":"reactor","orden":"tablero","widgets":"paneles","letra":"mono","acento":"cian"}"#,
+        )
+        .unwrap();
+        assert_eq!((jarvis.fondo, jarvis.centro, jarvis.orden), (Fondo::Reticula, Centro::Reactor, Orden::Tablero));
+        for centro in ["onda", "pulsar", "polvo"] {
+            assert!(serde_json::from_str::<Centro>(&format!("\"{centro}\"")).is_ok());
+        }
+        for orden in ["horizonte", "lateral", "foco"] {
+            assert!(serde_json::from_str::<Orden>(&format!("\"{orden}\"")).is_ok());
+        }
     }
 }

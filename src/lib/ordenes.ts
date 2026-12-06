@@ -6,9 +6,17 @@
 
 import type { IdWidget } from "./tipos";
 
-export type Zona = "arribaCentro" | "izquierdaArriba" | "izquierdaAbajo" | "derechaArriba" | "derechaAbajo" | "abajoCentro";
+export type Zona =
+  | "arribaCentro"
+  | "izquierdaArriba"
+  | "izquierdaAbajo"
+  | "derechaArriba"
+  | "derechaAbajo"
+  | "abajoCentro"
+  /** Una tira a lo ancho, al pie. */
+  | "pie";
 
-export type IdOrden = "nova" | "esquinas" | "orbita";
+export type IdOrden = "nova" | "esquinas" | "orbita" | "tablero" | "horizonte" | "lateral" | "foco";
 
 export interface Orden {
   nombre: string;
@@ -51,9 +59,48 @@ export const ORDENES: Record<IdOrden, Orden> = {
       abajoCentro: ["noticias"],
     },
   },
+  tablero: {
+    nombre: "Tablero",
+    descripcion: "Como un tablero de mando: la agenda y la facu a la izquierda, Boca y los pendientes a la derecha y las noticias al pie.",
+    zonas: {
+      arribaCentro: ["resumen"],
+      izquierdaArriba: ["calendario"],
+      izquierdaAbajo: ["facu"],
+      derechaArriba: ["futbol"],
+      derechaAbajo: ["responsabilidades"],
+      pie: ["noticias"],
+    },
+  },
+  horizonte: {
+    nombre: "Horizonte",
+    descripcion: "El saludo a la izquierda y la agenda, la facu y los pendientes en columnas arriba; Boca y las noticias debajo.",
+    zonas: {
+      izquierdaArriba: ["resumen"],
+      arribaCentro: ["calendario", "facu", "responsabilidades"],
+      abajoCentro: ["futbol", "noticias"],
+    },
+  },
+  lateral: {
+    nombre: "Lateral",
+    descripcion: "Nova en una columna a la izquierda. A la derecha el saludo, después la agenda, la facu y los pendientes en columnas y al pie Boca y las noticias.",
+    zonas: {
+      arribaCentro: ["resumen"],
+      derechaArriba: ["calendario", "facu", "responsabilidades"],
+      derechaAbajo: ["futbol", "noticias"],
+    },
+  },
+  foco: {
+    nombre: "Foco",
+    descripcion: "La barra arriba como un buscador; la agenda, la facu, los pendientes y Boca en una fila al pie y las noticias debajo.",
+    zonas: {
+      izquierdaArriba: ["resumen"],
+      abajoCentro: ["calendario", "facu", "responsabilidades", "futbol"],
+      pie: ["noticias"],
+    },
+  },
 };
 
-export const ZONAS: Zona[] = ["arribaCentro", "izquierdaArriba", "izquierdaAbajo", "derechaArriba", "derechaAbajo", "abajoCentro"];
+export const ZONAS: Zona[] = ["arribaCentro", "izquierdaArriba", "izquierdaAbajo", "derechaArriba", "derechaAbajo", "abajoCentro", "pie"];
 
 export function esOrden(valor: unknown): valor is IdOrden {
   return typeof valor === "string" && valor in ORDENES;

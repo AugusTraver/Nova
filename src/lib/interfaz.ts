@@ -7,11 +7,11 @@
 
 import type { IdOrden } from "./ordenes";
 
-export type Fondo = "vidrio" | "cielo" | "negro";
-export type Centro = "esferaRio" | "esferaLuz" | "nada";
-export type EstiloWidgets = "sueltos" | "tarjetas";
-export type Letra = "geist" | "fraunces";
-export type Acento = "azul" | "violeta" | "verde" | "naranja" | "oro";
+export type Fondo = "vidrio" | "cielo" | "negro" | "reticula" | "plano";
+export type Centro = "esferaRio" | "esferaLuz" | "reactor" | "onda" | "pulsar" | "polvo" | "nada";
+export type EstiloWidgets = "sueltos" | "tarjetas" | "paneles";
+export type Letra = "geist" | "fraunces" | "mono";
+export type Acento = "azul" | "violeta" | "verde" | "naranja" | "oro" | "cian" | "blanco";
 export type ModoBoca = "auto" | "siempre" | "nunca";
 
 export interface Piezas {
@@ -28,7 +28,18 @@ export interface Piezas {
   movimiento: boolean;
 }
 
-export type IdEstilo = "esferaRio" | "boca" | "atmosfera";
+export type IdEstilo =
+  | "esferaRio"
+  | "boca"
+  | "atmosfera"
+  | "jarvis"
+  | "combinacion"
+  | "datamatica"
+  | "plano"
+  | "pulsar"
+  | "horizonte"
+  | "lateral"
+  | "foco";
 
 export interface Interfaz extends Piezas {
   estilo: IdEstilo | "personalizado";
@@ -69,6 +80,46 @@ export const ESTILOS: Record<IdEstilo, Estilo> = {
     nombre: "Atmósfera",
     descripcion: "La de antes: un cielo que cambia con la hora, una esfera de luz y los widgets orbitándola.",
     piezas: { ...BASE, fondo: "cielo", centro: "esferaLuz", orden: "orbita", letra: "fraunces", rio: false },
+  },
+  jarvis: {
+    nombre: "Jarvis",
+    descripcion: "Un tablero de película: retícula oscura, un reactor de luz cian en el medio y paneles con letra mono.",
+    piezas: { ...BASE, fondo: "reticula", centro: "reactor", orden: "tablero", widgets: "paneles", letra: "mono", acento: "cian", rio: false },
+  },
+  combinacion: {
+    nombre: "Combinación",
+    descripcion: "Vidrio oscuro con la esfera de luz azul en el medio y los widgets en tablero alrededor.",
+    piezas: { ...BASE, centro: "esferaLuz", orden: "tablero", rio: false },
+  },
+  datamatica: {
+    nombre: "Datamática",
+    descripcion: "Negro y blanco, todo en letra mono, con Nova como una onda de líneas que se mueve con la voz.",
+    piezas: { ...BASE, fondo: "negro", centro: "onda", orden: "tablero", widgets: "paneles", letra: "mono", acento: "blanco", rio: false },
+  },
+  plano: {
+    nombre: "Plano",
+    descripcion: "Azul de plano técnico con su retícula, un reactor claro en el centro y paneles finos.",
+    piezas: { ...BASE, fondo: "plano", centro: "reactor", orden: "tablero", widgets: "paneles", acento: "blanco", rio: false },
+  },
+  pulsar: {
+    nombre: "Púlsar",
+    descripcion: "Negro puro y una franja de luz vertical que late cuando escucha o habla.",
+    piezas: { ...BASE, fondo: "negro", centro: "pulsar", orden: "tablero", acento: "blanco", rio: false },
+  },
+  horizonte: {
+    nombre: "Horizonte",
+    descripcion: "Los widgets en columnas arriba y Nova como una franja de polvo de luz abajo, sobre la barra.",
+    piezas: { ...BASE, centro: "polvo", orden: "horizonte", acento: "naranja", rio: false },
+  },
+  lateral: {
+    nombre: "Lateral",
+    descripcion: "Nova en una columna a la izquierda, con lo que dice y la barra; los widgets ocupan el resto.",
+    piezas: { ...BASE, centro: "nada", orden: "lateral", rio: false },
+  },
+  foco: {
+    nombre: "Foco",
+    descripcion: "Como un buscador: la barra arriba, al medio, bajo una nube de luz, y los widgets en tarjetas al pie.",
+    piezas: { ...BASE, centro: "polvo", orden: "foco", widgets: "tarjetas", rio: false },
   },
 };
 
