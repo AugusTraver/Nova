@@ -446,6 +446,27 @@ pub fn guardar_cliente_spotify(asistente: State<'_, Asistente>, id: String) -> R
     vista_spotify(&asistente)
 }
 
+/// Lo que muestra la isla de arriba del panel (v0.9.1). Cada parte puede faltar
+/// sin romper la otra.
+#[derive(Serialize)]
+pub struct EstadoIsla {
+    compu: Option<crate::dominio::estado_compu::ResumenCompu>,
+    sonando: Option<crate::dominio::musica::Sonando>,
+}
+
+/// El panel lo pide cada pocos segundos mientras está abierto. Liviano: no
+/// recorre los procesos. Corre aparte (`spawn_blocking`) porque preguntarle
+/// a Windows qué suena espera una respuesta.
+#[tauri::command]
+pub async fn estado_isla() -> Resultado<EstadoIsla> {
+    tauri::async_runtime::spawn_blocking(|| EstadoIsla {
+        compu: compu::estado::resumen().map_err(|e| registro!("isla: {e}")).ok(),
+        sonando: compu::medios::que_suena().map_err(|e| registro!("isla: {e}")).ok().flatten(),
+    })
+    .await
+    .map_err(|e| Error::Sistema(e.to_string()))
+}
+
 /// Abre el navegador para que aceptes y espera la vuelta (hasta 5 minutos).
 #[tauri::command]
 pub async fn conectar_spotify(app: AppHandle) -> Resultado<VistaSpotify> {

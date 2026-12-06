@@ -121,6 +121,7 @@ pub fn run() {
             comandos::reanudar_escucha,
             comandos::pausa_por_ajustes,
             comandos::obtener_spotify,
+            comandos::estado_isla,
             comandos::guardar_cliente_spotify,
             comandos::conectar_spotify,
             comandos::cancelar_conexion_spotify,

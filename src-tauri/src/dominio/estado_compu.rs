@@ -28,10 +28,20 @@ pub struct Disco {
     pub total: u64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
 pub struct Bateria {
     pub porcentaje: u8,
     pub enchufada: bool,
+}
+
+/// Lo poco que muestra la isla del panel (v0.9.1): sin la lista de procesos.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+pub struct ResumenCompu {
+    /// Uso del procesador entero, de 0 a 100.
+    pub cpu: f32,
+    /// Memoria usada, de 0 a 100.
+    pub memoria: f32,
+    pub bateria: Option<Bateria>,
 }
 
 /// Una foto de la compu.
