@@ -60,7 +60,7 @@ Costo objetivo: **$0**. Todo lo pago se reemplaza por algo local o por un plan g
 - La esfera ocupa el centro. Debajo muestra lo que digo (transcripción en vivo) y la respuesta del asistente.
 - Abajo hay una barra para escribir. **No hay botón de micrófono:** al abrir el panel, Nova ya está escuchando (ver 5.1). Se puede hablar o escribir indistintamente.
 - Los widgets se arrastran y quedan donde los soltás (desde v0.7.1, ver 5.9). Redimensionarlos es una mejora futura.
-- Estética "Atmósfera" (desde v0.1.1): un cielo translúcido que cambia según la hora, la esfera de luz en el centro y widgets sin tarjetas que la orbitan, con Fraunces e Instrument Sans. Todos los colores en variables o tokens para poder cambiar el tema fácil.
+- Estética: desde v0.9.1 se elige en Ajustes > Interfaz (ver 3.5). Por defecto, "Esfera y río": vidrio oscuro, letra Geist, una esfera de partículas que se alimenta de un río y los widgets en las esquinas. "Atmósfera" (v0.1.1 a v0.9) quedó como uno de los estilos. Todos los colores en variables o tokens.
 
 ### 3.3 Estados de la esfera
 | Estado | Comportamiento visual |
@@ -76,6 +76,16 @@ Costo objetivo: **$0**. Todo lo pago se reemplaza por algo local o por un plan g
 - **Estética:** los nombres como texto sobre el cielo; la elegida en tinta plena con una línea de la luz de la esfera (`--color-luz-borde`) que se desliza entre pestañas (sin animación con "reducir movimiento"). Sin cajas.
 - **Teclado** (patrón "tabs" de WAI-ARIA, `components/Pestanas.tsx` y `lib/pestanas.ts` con tests): solo la pestaña elegida está en el orden de Tab; las flechas cambian de pestaña (y dan la vuelta), Inicio y Fin van a los extremos.
 - **No escucha con Ajustes abierto:** al abrir Ajustes el motor de voz suelta el micrófono, también el de "Oye Nova" (`Orden::PausaAjustes`, comando `pausa_por_ajustes`), y vuelve al cerrarlo. Si se cierra el panel con Ajustes abierto, Rust levanta la pausa solo (`Orden::Desactivar`). Debajo de la esfera dice "No escucho mientras estás en Ajustes". Es un motivo aparte de la pausa por escribir: terminar de escribir no le devuelve el oído mientras sigue Ajustes.
+
+### 3.5 Decisiones de v0.9.1 (una interfaz mejor)
+- **Ajustes a pantalla completa:** las pestañas van arriba (Q y E cambian, salvo escribiendo) y el contenido en dos columnas: a la izquierda las filas (`components/Fila.tsx`: nombre y `◀ valor ▶`), a la derecha la ayuda de la fila que tenés con el mouse o el foco y, en Interfaz, la vista previa. Abajo "Descartar cambios", "Volver" y "Guardar". Ajustes queda abierto aunque se cierre el panel, y sigue sin escuchar mientras está abierto (3.4). Las otras pestañas todavía usan el formulario de antes adentro del marco nuevo.
+- **Interfaz = estilo + piezas** (`lib/interfaz.ts`, validado y guardado en Rust por `dominio/interfaz.rs`, preferencia `interfaz`): fondo, centro, orden de los widgets, widgets (sueltos, tarjetas o paneles), letra (Geist, Fraunces o mono), acento, cuándo poner azul y oro (los días de Boca, siempre o nunca), fotos de Boca, isla, río y movimiento. Cambiar una pieza deja el estilo "Personalizado", salvo que coincida con uno. Estilos: Esfera y río, Día de Boca, Atmósfera, Jarvis, Combinación, Datamática, Plano, Púlsar, Horizonte, Lateral y Foco (los últimos ocho salen de las maquetas de `.impeccable/mocks/`).
+- **Tema por panel:** la raíz del panel lleva la clase `tema` y atributos (`data-fondo`, `data-acento`, `data-letra`, `data-widgets`, `data-cielo`, `data-boca`) que redefinen las variables de `tokens.css`. Así la vista previa (el panel de verdad, dibujado al tamaño de la pantalla y achicado) tiene su propio tema adentro de Ajustes. No se arrastra ni escribe.
+- **Órdenes** (`lib/ordenes.ts`): cada orden dice qué widget va en cada zona; `Panel.tsx` dice dónde queda cada zona, dónde van el centro, la respuesta, la barra y el botón de Ajustes, y qué zonas van en fila. Cambiar de orden devuelve los widgets arrastrados a su lugar.
+- **Centros:** la esfera con río (canvas, `nova/Nova.tsx`), la esfera de luz de Atmósfera (three.js, `esfera/Esfera.tsx`, cargada con `React.lazy` solo si se elige), y reactor, onda, púlsar y polvo (`nova/CentrosNova.tsx`, la cuenta en `nova/formasCentro.ts` con tests). Todos se agitan con la voz y quedan quietos con "reducir movimiento" o "Movimiento: no".
+- **Isla** (`app/Isla.tsx`): una pastilla arriba con lo que suena, procesador, memoria y batería (comando liviano `estado_isla`), el próximo evento si falta poco y el gol de Boca.
+- **Día de Boca:** azul y oro, con las fotos de `%APPDATA%\com.augustraver.nova\fotos-boca` de fondo (comando `fotos_boca`; el protocolo `asset` de Tauri solo puede leer esa carpeta). Cada apertura pasa a la siguiente.
+- **Letras:** Geist (y Geist Mono). Fraunces e Instrument Sans se cargan, pero el navegador baja los archivos solo si el estilo las usa.
 
 ## 4. Widgets
 
@@ -239,7 +249,7 @@ Reglas:
   - Se bajan desde Ajustes (unos 1,4 GB, una vez) a `%LOCALAPPDATA%\com.augustraver.nova\voz`, nunca al repo.
 - **Escucha:** el micrófono (cpal) se abre al abrir el panel y se suelta al cerrarlo.
   - La detección de voz es por energía, con un piso de ruido que se adapta: el ruido es lo más bajo de los últimos 5 segundos.
-  - Arranca después de 120 ms de voz y termina después de 900 ms de silencio. Agrega los 300 ms de antes para no comerse la primera sílaba.
+  - Arranca después de 120 ms de voz y termina después de un silencio que se elige en Ajustes > Voz, "Tiempo para pensar" (desde v0.9.1, `vad::Pausa`): poco (0,9 s, lo de antes), normal (1,5 s, por defecto) o mucho (2,3 s). Agrega los 300 ms de antes para no comerse la primera sílaba.
   - Antes de bajar de 48 a 16 kHz pasa un filtro pasabajos, para que no haya aliasing.
 - **Transcripción en vivo:** con la placa de video, lo que vas diciendo se transcribe cada 0,7 s y se ve debajo de la esfera. Las frases que Whisper inventa sobre el ruido ("Subtítulos realizados por…", "Gracias por ver") se descartan.
 - **Medio dúplex:** mientras Nova habla y hasta 350 ms después, el micrófono se ignora, para que no se escuche a sí misma. `Esc` la calla.

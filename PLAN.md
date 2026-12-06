@@ -186,6 +186,8 @@ Acá Nova solo **abre** cosas: no lee la página ni contesta con lo que dice. Es
 
 **Terminado cuando:** los cambios de la lista están hechos y probados en la versión instalada.
 
+**Estado:** cerrada el 6 de diciembre de 2026 (detalle en SPEC 3.5). Se terminó saliendo de "Atmósfera": la estética por defecto pasó a ser "Esfera y río" (vidrio oscuro, Geist, esfera de partículas con un río) y Atmósfera quedó como un estilo más en Ajustes > Interfaz, junto con Día de Boca y los ocho de las maquetas. También: Ajustes a pantalla completa por pestañas, la isla de arriba, el día de Boca con fotos, un orden nuevo de los widgets y más tiempo para pensar antes de que Nova mande lo que dijiste. Se probó con `tauri dev`, no con la versión instalada: falta armar el instalador con lo nuevo.
+
 ## v0.9.2 — Nova en el celular
 **Objetivo:** hablarle a Nova desde el teléfono, con la compu prendida.
 - Una página web que sirve Nova misma (sin app ni servidor aparte): escribirle o hablarle ("¿qué tengo hoy?", "agendame…") y ver sus respuestas. Se puede agregar a la pantalla de inicio.
