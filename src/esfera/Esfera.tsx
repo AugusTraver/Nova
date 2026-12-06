@@ -1,4 +1,4 @@
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { Color, type Mesh } from "three";
 import type { EstadoEsfera } from "../store/panel";
@@ -6,9 +6,12 @@ import { nivelVoz } from "../store/voz";
 import type { Momento } from "../theme/cielo";
 import { fragmentShader, vertexShader } from "./shaders";
 
-/** Lee un color de los tokens CSS (ej. "--color-luz") como THREE.Color. */
-function colorDeToken(token: string): Color {
-  const valor = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+/**
+ * Lee un color de los tokens CSS (ej. "--color-luz") como THREE.Color. Se
+ * lee del canvas, así toma el tema de su panel (la vista previa tiene el suyo).
+ */
+function colorDeToken(elemento: Element, token: string): Color {
+  const valor = getComputedStyle(elemento).getPropertyValue(token).trim();
   if (valor.startsWith("#")) return new Color(valor);
   // "rgb(122 146 255)": THREE.Color no entiende esa sintaxis, se extraen los números.
   const [r, g, b] = (valor.match(/\d+(\.\d+)?/g) ?? ["255", "255", "255"]).map(Number);
@@ -44,10 +47,13 @@ interface OrbeProps {
   estado: EstadoEsfera;
   goles: number;
   despertares: number;
+  /** Cambia cuando cambian los colores del tema (acento, día de Boca). */
+  colores: string;
 }
 
-function Orbe({ activa, reducido, momento, estado, goles, despertares }: OrbeProps) {
+function Orbe({ activa, reducido, momento, estado, goles, despertares, colores }: OrbeProps) {
   const malla = useRef<Mesh>(null);
+  const lienzo = useThree((s) => s.gl.domElement);
   const puntero = usePunteroGlobal();
 
   const uniforms = useMemo(
@@ -77,15 +83,15 @@ function Orbe({ activa, reducido, momento, estado, goles, despertares }: OrbePro
     [reducido],
   );
 
-  // Los colores dependen del cielo: se vuelven a leer cuando cambia el momento
-  // (el atributo data-cielo ya está puesto cuando corre este efecto).
+  // Los colores dependen del cielo y del tema: se vuelven a leer cuando
+  // cambian (los atributos del panel ya están puestos cuando corre esto).
   useEffect(() => {
-    uniforms.uLuz.value.copy(colorDeToken("--color-luz"));
-    uniforms.uBorde.value.copy(colorDeToken("--color-luz-borde"));
-    uniforms.uAviso.value.copy(colorDeToken("--color-aviso"));
-    uniforms.uGolAzul.value.copy(colorDeToken("--color-gol-azul"));
-    uniforms.uGolOro.value.copy(colorDeToken("--color-gol-oro"));
-  }, [momento, uniforms]);
+    uniforms.uLuz.value.copy(colorDeToken(lienzo, "--color-luz"));
+    uniforms.uBorde.value.copy(colorDeToken(lienzo, "--color-luz-borde"));
+    uniforms.uAviso.value.copy(colorDeToken(lienzo, "--color-aviso"));
+    uniforms.uGolAzul.value.copy(colorDeToken(lienzo, "--color-gol-azul"));
+    uniforms.uGolOro.value.copy(colorDeToken(lienzo, "--color-gol-oro"));
+  }, [momento, colores, lienzo, uniforms]);
 
   // Cada gol nuevo suma 1 a `goles`: arranca el festejo.
   useEffect(() => {
@@ -164,9 +170,16 @@ interface EsferaProps {
   goles?: number;
   /** Cuenta los "Oye Nova" (cada vez que sube, pulso en el borde). */
   despertares?: number;
+  /** Cambia cuando cambian los colores del tema (acento, día de Boca). */
+  colores?: string;
 }
 
-export function Esfera({ activa, momento, estado, goles = 0, despertares = 0 }: EsferaProps) {
+/**
+ * La esfera de luz de Atmósfera (v0.1.1), con three.js. Desde v0.9.1 es un
+ * estilo de Ajustes > Interfaz y se carga aparte (React.lazy en Panel.tsx):
+ * three.js solo se baja si alguien la elige.
+ */
+export default function Esfera({ activa, momento, estado, goles = 0, despertares = 0, colores = "" }: EsferaProps) {
   const reducido = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   return (
     <Canvas
@@ -176,7 +189,7 @@ export function Esfera({ activa, momento, estado, goles = 0, despertares = 0 }: 
       dpr={[1, 2]}
       style={{ background: "transparent" }}
     >
-      <Orbe activa={activa} reducido={reducido} momento={momento} estado={estado} goles={goles} despertares={despertares} />
+      <Orbe activa={activa} reducido={reducido} momento={momento} estado={estado} goles={goles} despertares={despertares} colores={colores} />
     </Canvas>
   );
 }

@@ -20,7 +20,7 @@ export function AntesYDespues({ vista }: { vista: VistaCambio }) {
           ))}
         </div>
       ) : (
-        <p className="text-center text-[14px] italic text-tinta-3">No es un texto que pueda mostrarte.</p>
+        <p className="text-center text-[14px] text-tinta-3">No es un texto que pueda mostrarte.</p>
       )}
       {vista.mas > 0 && (
         <p className="mt-1.5 text-center text-[13px] text-tinta-3">
@@ -33,7 +33,7 @@ export function AntesYDespues({ vista }: { vista: VistaCambio }) {
 }
 
 function Vacia() {
-  return <span className="italic text-tinta-3">(línea vacía)</span>;
+  return <span className="text-tinta-3">(línea vacía)</span>;
 }
 
 function Linea({ linea }: { linea: LineaCambio }) {

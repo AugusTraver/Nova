@@ -32,25 +32,24 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
 }
 
-/* Fraunces con su eje "SOFT": terminaciones redondeadas, menos solemne */
-.font-display {
-  font-variation-settings: "SOFT" 100, "WONK" 0;
-  font-optical-sizing: auto;
-}
-
 /* Los campos de texto marcan el foco con su subrayado, no con un recuadro */
 :focus-visible:not(input, textarea) {
-  outline: 1.5px solid var(--color-tinta-2);
-  outline-offset: 4px;
-  border-radius: 4px;
+  outline: 2px solid var(--color-acento);
+  outline-offset: 3px;
+  border-radius: 6px;
 }
 
 /*
- * El cielo: degradé vertical (alto → medio → horizonte), una bruma clara
- * sobre el horizonte y grano fino para que no se vea como un degradé de CSS.
- * Es translúcido: detrás se ve el escritorio desenfocado (acrylic de Windows).
+ * El vidrio: grafito translúcido sobre el escritorio (que se ve desenfocado
+ * detrás, acrylic de Windows). Los días de Boca, azul.
  */
 .cielo {
+  background: var(--color-vidrio);
+  transition: background-color 0.8s var(--ease-salida);
+}
+
+/* Fondo "cielo" de Atmósfera (los días de Boca gana el azul) */
+.tema[data-fondo="cielo"]:not([data-boca]).cielo {
   --alto: color-mix(in srgb, var(--color-cielo-alto) var(--opacidad-cielo), transparent);
   --medio: color-mix(in srgb, var(--color-cielo-medio) var(--opacidad-cielo), transparent);
   --horizonte: color-mix(in srgb, var(--color-cielo-horizonte) var(--opacidad-cielo), transparent);
@@ -59,22 +58,302 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     linear-gradient(to bottom, var(--alto) 0%, var(--medio) 58%, var(--horizonte) 100%);
 }
 
-.cielo::after {
+/* Fondos con retícula (Jarvis y Plano): un brillo al medio y la cuadrícula */
+.tema:is([data-fondo="reticula"], [data-fondo="plano"]):not([data-boca]).cielo {
+  background:
+    radial-gradient(60% 55% at 50% 47%, var(--color-reticula-brillo), transparent 70%),
+    linear-gradient(var(--color-reticula) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, var(--color-reticula) 1px, transparent 1px) 0 0 / 48px 48px,
+    var(--color-vidrio);
+}
+
+/* Widgets en paneles (Jarvis, Datamática, Plano): borde fino y cuatro esquinas */
+.tema[data-widgets="paneles"] .widget {
+  position: relative;
+  padding: 16px 18px;
+  background: var(--color-panel);
+  box-shadow: inset 0 0 0 1px var(--color-borde-panel);
+}
+.tema[data-widgets="paneles"] .widget::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.07;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --l: 10px;
+  --c: var(--color-esquina-panel);
+  background:
+    linear-gradient(var(--c), var(--c)) top left / var(--l) 1px,
+    linear-gradient(var(--c), var(--c)) top left / 1px var(--l),
+    linear-gradient(var(--c), var(--c)) top right / var(--l) 1px,
+    linear-gradient(var(--c), var(--c)) top right / 1px var(--l),
+    linear-gradient(var(--c), var(--c)) bottom left / var(--l) 1px,
+    linear-gradient(var(--c), var(--c)) bottom left / 1px var(--l),
+    linear-gradient(var(--c), var(--c)) bottom right / var(--l) 1px,
+    linear-gradient(var(--c), var(--c)) bottom right / 1px var(--l);
+  background-repeat: no-repeat;
 }
 
-/* Halo de la esfera: la luz que tiñe el cielo a su alrededor */
+/* Lateral: la columna de vidrio donde vive Nova */
+.columna-nova {
+  border-radius: 22px;
+  background: var(--color-tarjeta);
+  box-shadow:
+    inset 0 0 0 1px var(--color-tinta-4),
+    0 20px 50px rgb(0 0 0 / 0.3);
+  backdrop-filter: blur(24px);
+}
+
+/* Reactor (Jarvis, Plano): los anillos giran despacio y el núcleo late con la voz */
+.reactor {
+  --agite: 0.12;
+  color: var(--color-acento);
+  filter: drop-shadow(0 0 calc(6px + var(--agite) * 18px) color-mix(in oklab, var(--color-acento) 60%, transparent));
+}
+.reactor .anillo {
+  transform-origin: 0 0;
+  animation: girar-reactor 60s linear infinite;
+}
+.reactor .anillo.inverso {
+  animation-duration: 24s;
+  animation-direction: reverse;
+}
+.reactor .anillo.medio {
+  animation-duration: 40s;
+}
+.reactor[data-estado="pensando"] .anillo {
+  animation-duration: 6s;
+}
+.reactor .nucleo {
+  transform-origin: 0 0;
+  transform: scale(calc(0.85 + var(--agite) * 0.35));
+}
+.reactor[data-quieto] .anillo {
+  animation: none;
+}
+@keyframes girar-reactor {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Halo de la esfera de luz: tiñe el cielo a su alrededor */
 .halo {
   background: radial-gradient(closest-side, var(--color-halo) 0%, transparent 100%);
 }
 
+/* Texto que flota sobre el río o sobre una foto: un halo oscuro lo despega */
+/* Widgets en tarjetas (Ajustes > Interfaz): una placa de vidrio detrás de cada uno */
+.tema[data-widgets="tarjetas"] .widget {
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: var(--color-tarjeta);
+  box-shadow:
+    inset 0 0 0 1px var(--color-tinta-4),
+    0 12px 32px rgb(0 0 0 / 0.25);
+  backdrop-filter: blur(18px);
+}
+
+/* Ajustes a pantalla completa (v0.9.1) */
+.ajustes {
+  /* Siempre oscuro: con el cielo claro de Atmósfera vuelve la tinta clara */
+  color-scheme: dark;
+  --color-tinta: #f5f5f7;
+  --color-tinta-2: rgb(245 245 247 / 0.72);
+  --color-tinta-3: rgb(245 245 247 / 0.54);
+  --color-tinta-4: rgb(245 245 247 / 0.12);
+  --color-campo: rgb(255 255 255 / 0.07);
+  color: var(--color-tinta);
+  background: var(--color-fondo-ajustes);
+}
+/* Una tecla dibujada: "Esc", "Q", "E" */
+.tecla {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-tinta-2);
+  box-shadow: inset 0 0 0 1px var(--color-tinta-4);
+}
+.boton-ajustes {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-tinta-2);
+  box-shadow: inset 0 0 0 1px var(--color-tinta-4);
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    transform 0.15s;
+}
+.boton-ajustes:hover {
+  background: var(--color-tinta-4);
+  color: var(--color-tinta);
+}
+.boton-ajustes:active {
+  transform: scale(0.97);
+}
+.boton-ajustes.principal {
+  background: var(--color-acento);
+  color: var(--color-sobre-acento);
+  box-shadow: none;
+}
+.boton-ajustes:disabled {
+  opacity: 0.5;
+}
+
+/* La fila con el mouse o el foco se resalta */
+.fila-ajuste {
+  transition: background-color 0.15s;
+}
+.fila-ajuste:hover,
+.fila-ajuste:focus-within {
+  background: var(--color-acento-suave);
+}
+
+.flota {
+  text-shadow:
+    0 0 16px var(--color-halo-texto),
+    0 0 4px var(--color-halo-texto);
+}
+
+/* Fotos del día de partido (ver src/nova/FondoBoca.tsx) */
+.foto-boca {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  filter: saturate(0.8);
+  opacity: 0;
+  transform: scale(1.04);
+  transition:
+    opacity 1.2s var(--ease-salida),
+    transform 14s linear;
+  pointer-events: none;
+}
+.foto-boca.lista {
+  opacity: 0.62;
+  transform: scale(1);
+}
+.foto-boca.costado {
+  background-position: center top;
+}
+.foto-boca.costado.lista {
+  opacity: 0.88;
+}
+.foto-boca.der {
+  left: auto;
+  mask-image: linear-gradient(to left, #000 45%, transparent);
+}
+.foto-boca.izq {
+  right: auto;
+  mask-image: linear-gradient(to right, #000 45%, transparent);
+}
+.velo-boca {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(var(--velo-boca), 0.55) 0%,
+    rgba(var(--velo-boca), 0.4) 34%,
+    rgb(8 30 110 / 0.18) 52%,
+    rgba(var(--velo-boca), 0.35) 72%,
+    rgb(4 14 52 / 0.6) 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .foto-boca {
+    transition: opacity 0.3s linear;
+    transform: none;
+  }
+}
+
 /* Vaivén lento de los widgets que orbitan la esfera (ver Orbita.tsx) */
+/*
+ * La isla de arriba (v0.9.1): una pastilla negra que cambia de forma según
+ * lo que muestra (data-isla). Con la música, al pasar el mouse o con el
+ * foco se abre y muestra la compu.
+ */
+.isla {
+  height: 36px;
+  width: 300px;
+  border-radius: 18px;
+  background: var(--color-isla);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  transition:
+    width 0.5s var(--ease-salida),
+    height 0.5s var(--ease-salida),
+    border-radius 0.5s var(--ease-salida),
+    background 0.5s;
+}
+.isla[data-isla="compu"] {
+  width: 340px;
+}
+.isla[data-isla="musica"]:hover,
+.isla[data-isla="musica"]:focus-visible {
+  width: 520px;
+  height: 100px;
+  border-radius: 28px;
+}
+.isla[data-isla="proximo"],
+.isla[data-isla="sinRed"] {
+  width: 420px;
+  height: 44px;
+  border-radius: 22px;
+}
+.isla[data-isla="gol"] {
+  width: 560px;
+  height: 64px;
+  border-radius: 32px;
+  background: linear-gradient(90deg, var(--color-gol-azul), var(--color-gol-azul-hondo));
+}
+.isla .desplegable {
+  max-height: 0;
+  opacity: 0;
+  transition:
+    max-height 0.3s var(--ease-salida),
+    opacity 0.3s var(--ease-salida);
+}
+.isla[data-isla="musica"]:hover .desplegable,
+.isla[data-isla="musica"]:focus-visible .desplegable {
+  max-height: 40px;
+  opacity: 1;
+}
+@keyframes onda {
+  to {
+    transform: scaleY(0.4);
+  }
+}
+.ondas i {
+  width: 3px;
+  border-radius: 2px;
+  background: var(--color-ok);
+  animation: onda 1s ease-in-out infinite alternate;
+}
+.ondas.pausa i,
+.pausado .ondas i {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .isla,
+  .isla .desplegable {
+    transition: none;
+  }
+  .ondas i {
+    animation: none;
+  }
+}
+
 @keyframes vaiven {
   0%,
   100% {

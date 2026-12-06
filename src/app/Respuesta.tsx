@@ -60,7 +60,7 @@ export function Respuesta() {
       {/* Con una pregunta pendiente, la pregunta manda: el pedido se oculta. */}
       <p
         className={`h-5 max-w-full shrink-0 truncate text-[14px] transition-colors duration-200 ${
-          oyendo ? "italic text-tinta-2" : errorDeVoz && !pedido ? "text-aviso" : "text-tinta-3"
+          oyendo ? "text-tinta-2" : errorDeVoz && !pedido ? "text-aviso" : "text-tinta-3"
         }`}
       >
         {lineaDeArriba}
@@ -75,12 +75,12 @@ export function Respuesta() {
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className={`flex flex-col items-center ${conCambio ? "" : "absolute inset-0"}`}
           >
-            {paso !== null && <p className="font-display text-[17px] italic text-tinta-2">{paso}</p>}
+            {paso !== null && <p className="text-[15px] text-tinta-2">{paso}</p>}
             {paso === null && error !== null && (
-              <p className="font-display text-[17px] leading-snug text-aviso [text-wrap:balance]">{error}</p>
+              <p className="text-[17px] leading-snug text-aviso [text-wrap:balance]">{error}</p>
             )}
             {paso === null && error === null && texto !== null && (
-              <p className="max-h-full overflow-y-auto font-display text-[17px] font-[380] leading-snug text-tinta [text-wrap:balance]">
+              <p className="max-h-full overflow-y-auto text-[19px] font-medium leading-[27px] tracking-[-0.01em] text-tinta [text-wrap:balance]">
                 {texto}
               </p>
             )}

@@ -13,7 +13,7 @@ export function AjustesPerfil({ perfil, alCambiar }: { perfil: Perfil; alCambiar
   return (
     <section className="mt-2 flex flex-col gap-4">
       <div>
-        <h3 className="font-display text-[17px] italic text-tinta-2">Sobre vos</h3>
+        <h3 className="font-display text-[17px] text-tinta-2">Sobre vos</h3>
         <p className="mt-1 text-[13px] leading-snug text-tinta-3">
           Nova lo tiene en cuenta en cada respuesta. Se queda en tu compu y solo viaja con lo que le preguntás.
         </p>

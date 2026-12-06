@@ -72,6 +72,14 @@ pub fn disposicion(conexion: &Connection) -> Resultado<crate::dominio::disposici
 }
 
 /// Gmail (v0.8): los remitentes de la facu y los que siempre importan.
+/// Cómo se ve el panel (v0.9.1).
+pub const INTERFAZ: &str = "interfaz";
+
+/// `None` si nunca se eligió (la interfaz arranca de cero, ver store/interfaz.ts).
+pub fn interfaz(conexion: &Connection) -> Resultado<Option<crate::dominio::interfaz::Interfaz>> {
+    leer(conexion, INTERFAZ)
+}
+
 pub const GMAIL: &str = "gmail";
 /// Los permisos que dio Google al conectar (separados por espacios), para
 /// saber si incluyen Gmail sin preguntarle a Google.

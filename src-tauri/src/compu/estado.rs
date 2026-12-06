@@ -2,11 +2,12 @@
 //! y disco con `sysinfo`, la batería con `GetSystemPowerStatus` (`sysinfo`
 //! no la trae) y cerrar un programa como si tocaras la X de sus ventanas.
 
+use std::sync::Mutex;
 use std::time::Duration;
 
 use sysinfo::{CpuRefreshKind, Disks, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
-use crate::dominio::estado_compu::{Bateria, Disco, Medicion, ProcesoCrudo};
+use crate::dominio::estado_compu::{Bateria, Disco, Medicion, ProcesoCrudo, ResumenCompu};
 
 /// Cuánto se espera entre las dos lecturas: el uso del procesador sale de
 /// cuánto avanzó cada proceso en ese rato.
@@ -57,6 +58,31 @@ pub fn medir() -> Result<Medicion, String> {
             .map(|d| Disco { libre: d.available_space(), total: d.total_space() })
     });
     Ok(Medicion { procesos, memoria_total: sistema.total_memory(), memoria_usada: sistema.used_memory(), disco, bateria: bateria() })
+}
+
+/// El `System` de la isla queda guardado entre vueltas: así el uso del
+/// procesador sale de lo que pasó desde la vuelta anterior, sin esperar.
+/// (`static` + `Mutex`: una sola variable para toda la app, y el candado
+/// evita que dos llamadas la toquen a la vez.)
+static SISTEMA_ISLA: Mutex<Option<System>> = Mutex::new(None);
+
+/// Lo liviano para la isla del panel (v0.9.1): procesador, memoria y
+/// batería. No recorre los procesos, así que es instantáneo. La primera
+/// vuelta da el procesador en 0 (todavía no hay con qué comparar).
+pub fn resumen() -> Result<ResumenCompu, String> {
+    // Si otro hilo se rompió con el candado tomado, se sigue igual (`into_inner`).
+    let mut guardado = SISTEMA_ISLA.lock().unwrap_or_else(|e| e.into_inner());
+    let s = match guardado.take() {
+        Some(s) => s,
+        None => sistema()?,
+    };
+    // `insert` lo vuelve a guardar y devuelve una referencia para usarlo.
+    let s = guardado.insert(s);
+    s.refresh_cpu_usage();
+    s.refresh_memory();
+    let total = s.total_memory();
+    let memoria = if total == 0 { 0.0 } else { s.used_memory() as f32 * 100.0 / total as f32 };
+    Ok(ResumenCompu { cpu: s.global_cpu_usage().clamp(0.0, 100.0), memoria, bateria: bateria() })
 }
 
 /// `None` si no tiene batería (una de escritorio).
@@ -157,5 +183,19 @@ mod tests {
         let programas = crate::dominio::estado_compu::agrupar(&m.procesos, std::process::id());
         println!("{}", crate::dominio::estado_compu::para_el_modelo(&m, &programas));
         assert!(m.memoria_total > 0 && !m.procesos.is_empty());
+    }
+
+    /// Lo de la isla: rápido y siempre entre 0 y 100 (solo lee la compu).
+    #[test]
+    fn resumen_liviano_da_porcentajes() {
+        let inicio = std::time::Instant::now();
+        let primero = resumen().unwrap();
+        std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
+        let segundo = resumen().unwrap();
+        for r in [primero, segundo] {
+            assert!((0.0..=100.0).contains(&r.cpu) && r.memoria > 0.0 && r.memoria <= 100.0);
+        }
+        // La primera vez Windows tarda un poco en armar el sistema.
+        assert!(inicio.elapsed() < std::time::Duration::from_secs(5));
     }
 }

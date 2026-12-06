@@ -17,7 +17,7 @@ const MAX_JUGADORES = 20;
 function Titulo({ titulo, ayuda }: { titulo: string; ayuda: string }) {
   return (
     <div>
-      <h3 className="font-display text-[17px] italic text-tinta-2">{titulo}</h3>
+      <h3 className="font-display text-[17px] text-tinta-2">{titulo}</h3>
       <p className="mt-1 text-[13px] leading-snug text-tinta-3">{ayuda}</p>
     </div>
   );
@@ -91,7 +91,7 @@ function Buscador<T>({
     <div className="flex flex-col gap-1">
       <Campo etiqueta={etiqueta} valor={consulta} alCambiar={setConsulta} maxLength={60} />
       <div aria-live="polite" className="text-[14px]">
-        {estado === "buscando" && <span className="italic text-tinta-3">Buscando…</span>}
+        {estado === "buscando" && <span className="text-tinta-3">Buscando…</span>}
         {estado === "vacio" && <span className="text-tinta-3">No encontré nada.</span>}
         {!["nada", "buscando", "vacio"].includes(estado) && <span className="text-aviso">{estado}</span>}
       </div>

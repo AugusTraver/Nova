@@ -32,9 +32,10 @@ export const usePanel = create<EstadoPanel>()((set) => ({
   goles: 0,
   despertares: 0,
   abrir: () => set({ abierto: true }),
-  // Al cerrar se descarta cualquier edición a medio hacer.
-  cerrar: () => set({ abierto: false, edicion: null }),
-  alternar: () => set((s) => ({ abierto: !s.abierto, edicion: null })),
+  // Al cerrar se descarta cualquier edición a medio hacer, salvo Ajustes:
+  // al volver a abrir el panel siguen ahí, como los dejaste.
+  cerrar: () => set((s) => ({ abierto: false, edicion: s.edicion === "ajustes" ? "ajustes" : null })),
+  alternar: () => set((s) => ({ abierto: !s.abierto, edicion: s.edicion === "ajustes" ? "ajustes" : null })),
   editar: (edicion) => set({ edicion }),
   terminarEdicion: () => set({ edicion: null }),
   ponerEsfera: (estadoEsfera) => set({ estadoEsfera }),

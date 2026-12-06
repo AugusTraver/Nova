@@ -5,6 +5,7 @@ import { AccionTitulo, ErrorWidget } from "../components/Formulario";
 import { Seccion } from "../components/Seccion";
 import { desdeFecha, etiquetaDia } from "../lib/fechas";
 import { grupoDe, hechas, visibles } from "../lib/responsabilidades";
+import { usePantallaBaja } from "../lib/usePantallaBaja";
 import type { Responsabilidad } from "../lib/tipos";
 import { useDatos } from "../store/datos";
 import { usePanel } from "../store/panel";
@@ -13,7 +14,9 @@ import { FormularioResponsabilidad } from "./responsabilidades/FormularioRespons
 
 /** Cuánto se queda tachada una recién hecha antes de irse (y se puede deshacer). */
 const PERMANENCIA_MS = 1800;
-const MAXIMO_VISIBLES = 7;
+const MAXIMO_VISIBLES = 4;
+/** En pantallas bajas, una menos: debajo pasa el río. */
+const MAXIMO_EN_PANTALLA_BAJA = 3;
 
 function vencimiento(r: Responsabilidad, ahora: Date): { texto: string; clase: string } {
   if (!r.fechaLimite) return { texto: "", clase: "" };
@@ -85,7 +88,8 @@ export function Responsabilidades({ ahora }: { ahora: Date }) {
   };
 
   const todas = vista === "hechas" ? hechas(lista) : visibles(lista, recienHechas, ahora);
-  const mostradas = expandida ? todas : todas.slice(0, MAXIMO_VISIBLES);
+  const maximo = usePantallaBaja() ? MAXIMO_EN_PANTALLA_BAJA : MAXIMO_VISIBLES;
+  const mostradas = expandida ? todas : todas.slice(0, maximo);
   const pendientes = lista.filter((r) => r.estado === "pendiente").length;
   const cantidadHechas = lista.length - pendientes;
   const cambiarVista = () => {
@@ -131,9 +135,9 @@ export function Responsabilidades({ ahora }: { ahora: Date }) {
               </AnimatePresence>
             </ul>
             <div className="mt-2 flex gap-4 text-[13px]">
-              {todas.length > MAXIMO_VISIBLES && (
+              {todas.length > maximo && (
                 <AccionTitulo onClick={() => setExpandida((e) => !e)} aria-expanded={expandida}>
-                  {expandida ? "Ver menos" : `Ver ${todas.length - MAXIMO_VISIBLES} más`}
+                  {expandida ? "Ver menos" : `Ver ${todas.length - maximo} más`}
                 </AccionTitulo>
               )}
               {(cantidadHechas > 0 || vista === "hechas") && (

@@ -136,7 +136,7 @@ export function Interruptor({ texto, valor, alCambiar }: { texto: string; valor:
 type Tono = "principal" | "secundario" | "peligro";
 
 const clasesTono: Record<Tono, string> = {
-  principal: "font-display text-[17px] italic text-tinta hover:text-tinta",
+  principal: "font-display text-[17px] text-tinta hover:text-tinta",
   secundario: "text-[15px] text-tinta-3 hover:text-tinta-2",
   peligro: "text-[15px] text-tinta-3 hover:text-aviso",
 };
@@ -216,7 +216,7 @@ export function Formulario({ titulo, error, guardando, alGuardar, alCancelar, ex
   };
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3.5" aria-label={titulo} noValidate>
-      <p className="font-display text-[19px] italic text-tinta">{titulo}</p>
+      <p className="font-display text-[19px] text-tinta">{titulo}</p>
       {children}
       <p aria-live="polite" className="min-h-5 text-[14px] text-aviso">
         {error}

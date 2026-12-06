@@ -124,7 +124,7 @@ export function AjustesVoz({ vista, alCambiar, alBajar, alCambiarKey }: Props) {
   return (
     <section className="mt-2 flex flex-col gap-3">
       <div>
-        <h3 className="font-display text-[17px] italic text-tinta-2">Voz</h3>
+        <h3 className="font-display text-[17px] text-tinta-2">Voz</h3>
         <p className="mt-1 text-[13px] leading-snug text-tinta-3">
           Al abrir el panel, Nova te escucha sola y te contesta hablando. Lo que decís se entiende en tu compu: tu audio no sale de acá.
         </p>
@@ -295,6 +295,20 @@ export function AjustesVoz({ vista, alCambiar, alBajar, alCambiarKey }: Props) {
               alCambiar={(microfono) => cambiar({ microfono })}
             />
           )}
+          <Opciones
+            etiqueta="Tiempo para pensar"
+            opciones={[
+              { valor: "corta", texto: "Poco" },
+              { valor: "normal", texto: "Normal" },
+              { valor: "larga", texto: "Mucho" },
+            ]}
+            valor={ajustes.pausa}
+            alCambiar={(pausa) => cambiar({ pausa })}
+          />
+          <Ayuda>
+            Cuánto silencio espera Nova antes de mandar lo que dijiste: poco es casi un segundo, normal un segundo y
+            medio y mucho más de dos. Si te corta a mitad de frase cuando te quedás pensando, subilo.
+          </Ayuda>
           <Interruptor
             texto="Abrir con «Oye Nova» aunque el panel esté cerrado"
             valor={ajustes.palabraClave}

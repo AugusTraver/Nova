@@ -47,7 +47,7 @@ export function AjustesCompu({ ajustes, alCambiar, carpetasPorDefecto, tieneKeyY
   return (
     <section className="mt-2 flex flex-col gap-4">
       <div>
-        <h3 className="font-display text-[17px] italic text-tinta-2">La compu</h3>
+        <h3 className="font-display text-[17px] text-tinta-2">La compu</h3>
         <p className="mt-1 text-[13px] leading-snug text-tinta-3">
           Nova abre páginas, videos, programas y archivos. Antes de cambiar, crear o borrar un archivo te muestra cómo
           queda y espera tu sí, y siempre lo podés deshacer.
@@ -61,7 +61,7 @@ export function AjustesCompu({ ajustes, alCambiar, carpetasPorDefecto, tieneKeyY
           <div className="flex flex-col gap-2">
             <span className="text-[13px] text-tinta-3">Carpetas donde puede abrir, leer y cambiar archivos</span>
             {ajustes.carpetas.length === 0 && (
-              <p className="text-[14px] italic text-tinta-3">Ninguna: no va a tocar archivos.</p>
+              <p className="text-[14px] text-tinta-3">Ninguna: no va a tocar archivos.</p>
             )}
             <ul className="flex flex-col gap-1.5">
               {ajustes.carpetas.map((carpeta) => (

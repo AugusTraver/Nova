@@ -109,7 +109,7 @@ export function AjustesAsistente({ ia, alCambiar, conKey, keysNuevas, alCambiarK
   return (
     <section className="mt-2 flex flex-col gap-4">
       <div>
-        <h3 className="font-display text-[17px] italic text-tinta-2">Asistente</h3>
+        <h3 className="font-display text-[17px] text-tinta-2">Asistente</h3>
         <p className="mt-1 text-[13px] leading-snug text-tinta-3">
           El cerebro que entiende lo que le pedís. Groq es el más rápido; Gemini tiene más cupo gratis; con Ollama nada sale
           de tu compu.
@@ -141,7 +141,7 @@ export function AjustesAsistente({ ia, alCambiar, conKey, keysNuevas, alCambiarK
           Probar conexión
         </BotonTexto>
         <span aria-live="polite" className="min-w-0 text-[14px] leading-snug">
-          {prueba.estado === "probando" && <span className="italic text-tinta-3">Probando…</span>}
+          {prueba.estado === "probando" && <span className="text-tinta-3">Probando…</span>}
           {prueba.estado === "bien" && <span className="text-tinta-2">{respaldo ? "Andan los dos." : "Anda bien."}</span>}
           {prueba.estado === "mal" && <span className="text-aviso">{prueba.mensaje}</span>}
         </span>

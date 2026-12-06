@@ -446,6 +446,46 @@ pub fn guardar_cliente_spotify(asistente: State<'_, Asistente>, id: String) -> R
     vista_spotify(&asistente)
 }
 
+/// Las fotos del día de Boca (v0.9.1): las que pongas en la carpeta
+/// `fotos-boca` de los datos de Nova (nunca en el repo). Si no existe, la crea
+/// vacía. Devuelve las rutas completas, ordenadas; el panel las abre por el
+/// protocolo `asset`, que solo deja leer esa carpeta (tauri.conf.json).
+#[tauri::command]
+pub fn fotos_boca(app: AppHandle) -> Resultado<Vec<String>> {
+    let carpeta = app.path().app_data_dir().map_err(|e| Error::Sistema(e.to_string()))?.join("fotos-boca");
+    std::fs::create_dir_all(&carpeta).map_err(|e| Error::Sistema(e.to_string()))?;
+    let mut fotos: Vec<String> = std::fs::read_dir(&carpeta)
+        .map_err(|e| Error::Sistema(e.to_string()))?
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .filter(|e| crate::dominio::fotos::es_foto(&e.file_name().to_string_lossy()))
+        .filter_map(|e| e.path().to_str().map(String::from))
+        .collect();
+    fotos.sort();
+    Ok(fotos)
+}
+
+/// Lo que muestra la isla de arriba del panel (v0.9.1). Cada parte puede faltar
+/// sin romper la otra.
+#[derive(Serialize)]
+pub struct EstadoIsla {
+    compu: Option<crate::dominio::estado_compu::ResumenCompu>,
+    sonando: Option<crate::dominio::musica::Sonando>,
+}
+
+/// El panel lo pide cada pocos segundos mientras está abierto. Liviano: no
+/// recorre los procesos. Corre aparte (`spawn_blocking`) porque preguntarle
+/// a Windows qué suena espera una respuesta.
+#[tauri::command]
+pub async fn estado_isla() -> Resultado<EstadoIsla> {
+    tauri::async_runtime::spawn_blocking(|| EstadoIsla {
+        compu: compu::estado::resumen().map_err(|e| registro!("isla: {e}")).ok(),
+        sonando: compu::medios::que_suena().map_err(|e| registro!("isla: {e}")).ok().flatten(),
+    })
+    .await
+    .map_err(|e| Error::Sistema(e.to_string()))
+}
+
 /// Abre el navegador para que aceptes y espera la vuelta (hasta 5 minutos).
 #[tauri::command]
 pub async fn conectar_spotify(app: AppHandle) -> Resultado<VistaSpotify> {
@@ -650,6 +690,25 @@ pub fn guardar_disposicion(db: State<'_, Db>, disposicion: Disposicion) -> Resul
     let disposicion = disposicion::validar(disposicion).map_err(Error::Validacion)?;
     preferencias::guardar(&db.conexion(), preferencias::DISPOSICION, &disposicion)?;
     Ok(disposicion)
+}
+
+// ---------- Interfaz (v0.9.1) ----------
+
+/// `None` la primera vez (todavía no se eligió nada).
+#[tauri::command]
+pub fn obtener_interfaz(db: State<'_, Db>) -> Resultado<Option<crate::dominio::interfaz::Interfaz>> {
+    preferencias::interfaz(&db.conexion())
+}
+
+/// Guarda cómo se ve el panel. Devuelve lo guardado.
+#[tauri::command]
+pub fn guardar_interfaz(
+    db: State<'_, Db>,
+    interfaz: crate::dominio::interfaz::Interfaz,
+) -> Resultado<crate::dominio::interfaz::Interfaz> {
+    let interfaz = crate::dominio::interfaz::validar(interfaz).map_err(Error::Validacion)?;
+    preferencias::guardar(&db.conexion(), preferencias::INTERFAZ, &interfaz)?;
+    Ok(interfaz)
 }
 
 /// "Probar conexión" en Ajustes: un pedido mínimo al proveedor elegido.

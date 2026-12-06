@@ -68,7 +68,7 @@ export function AjustesSpotify() {
   return (
     <section className="mt-2 flex flex-col gap-3">
       <div>
-        <h3 className="font-display text-[17px] italic text-tinta-2">Spotify</h3>
+        <h3 className="font-display text-[17px] text-tinta-2">Spotify</h3>
         <p className="mt-1 text-[13px] leading-snug text-tinta-3">
           Para poner música, pasar de tema y saber qué suena (pide Premium). Sin conectar, pausar y pasar andan igual con
           las teclas de medios.

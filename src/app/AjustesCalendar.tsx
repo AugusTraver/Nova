@@ -87,7 +87,7 @@ export function AjustesCalendar() {
   return (
     <section className="mt-2 flex flex-col gap-4">
       <div>
-        <h3 className="font-display text-[17px] italic text-tinta-2">Google Calendar y Gmail</h3>
+        <h3 className="font-display text-[17px] text-tinta-2">Google Calendar y Gmail</h3>
         <p className="mt-1 text-[13px] leading-snug text-tinta-3">
           Lo que agendás en Nova aparece en tu Google Calendar, y lo que cargás allá (desde el celular, por ejemplo)
           aparece acá. Las responsabilidades automáticas quedan solo en Nova.

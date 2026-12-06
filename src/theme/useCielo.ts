@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { esMomento, type Momento, momentoDelDia } from "./cielo";
 
 /**
- * Pone el cielo que corresponde a la hora en `<html data-cielo="...">`
- * (tokens.css cambia los colores según ese atributo) y lo devuelve.
+ * El momento del día según la hora. El panel lo pone en su `data-cielo`
+ * (tokens.css cambia los colores según ese atributo).
  *
  * Se recalcula al abrir el panel y una vez por minuto mientras está abierto.
  * Para probar otros momentos se puede forzar con `?cielo=tarde` en la URL.
@@ -17,10 +17,6 @@ export function useCielo(abierto: boolean): Momento {
     const intervalo = window.setInterval(() => setMomento(calcular()), 60_000);
     return () => window.clearInterval(intervalo);
   }, [abierto]);
-
-  useEffect(() => {
-    document.documentElement.dataset.cielo = momento;
-  }, [momento]);
 
   return momento;
 }

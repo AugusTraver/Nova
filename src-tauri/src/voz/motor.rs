@@ -29,7 +29,7 @@ use super::modelos::Rutas;
 use super::palabra::{self, Decision, Detector};
 use super::sintetizador::{Audio, Sintetizador};
 use super::texto::{es_eco_del_contexto, limpiar_transcripcion, oraciones, para_leer};
-use super::vad::{AjustesVad, EventoVad, MUESTRAS_POR_CUADRO, Vad};
+use super::vad::{EventoVad, MUESTRAS_POR_CUADRO, Vad};
 use super::whisper::ServidorWhisper;
 use super::AjustesVoz;
 
@@ -182,6 +182,7 @@ pub struct Motor {
 
 impl Motor {
     pub fn new(avisar_evento: Avisador, rutas: Rutas, ajustes: AjustesVoz, canal: Sender<Orden>) -> Self {
+        let vad = Vad::new(ajustes.pausa.ajustes());
         Motor {
             avisar_evento,
             al_despertar: None,
@@ -202,7 +203,7 @@ impl Motor {
             microfono: None,
             remuestreador: None,
             pendiente: Vec::new(),
-            vad: Vad::new(AjustesVad::default()),
+            vad,
             nivel_mic: 0.0,
             whisper: None,
             ultimo_uso_whisper: Instant::now(),
@@ -337,6 +338,7 @@ impl Motor {
                 if let Some(s) = &self.sintetizador {
                     s.configurar(ajustes.clone());
                 }
+                self.vad.cambiar_pausa(ajustes.pausa);
                 self.ajustes = ajustes;
                 if cambio_gpu {
                     self.whisper = None;

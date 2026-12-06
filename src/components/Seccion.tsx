@@ -11,14 +11,14 @@ interface SeccionProps {
 }
 
 /**
- * Un widget flotando sobre el cielo: sin caja ni fondo, solo un título en
- * itálica y su contenido. Frena el clic para que tocar un widget no cierre el panel.
+ * Un widget flotando sobre el vidrio: sin caja ni fondo, solo un título chico
+ * y su contenido. Frena el clic para que tocar un widget no cierre el panel.
  */
 export function Seccion({ titulo, detalle, accion, className = "", children }: SeccionProps) {
   return (
     <section onClick={(e) => e.stopPropagation()} className={`flex min-h-0 flex-col ${className}`}>
-      <header className="mb-3 flex items-baseline gap-3">
-        <h2 className="font-display text-[19px] italic text-tinta-2">{titulo}</h2>
+      <header className="mb-3 flex items-baseline gap-2">
+        <h2 className="text-[13px] font-medium leading-5 text-tinta-2">{titulo}</h2>
         {detalle !== undefined && <span className="text-[13px] text-tinta-3">{detalle}</span>}
         {accion && <span className="ml-auto">{accion}</span>}
       </header>

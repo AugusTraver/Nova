@@ -3,6 +3,7 @@
 // se generan): la fuente de verdad es src-tauri.
 import { avisarCambiosLocal } from "../app/puenteTauri";
 import type { Api } from "../lib/api";
+import type { Interfaz } from "../lib/interfaz";
 import { aFecha, aIsoLocal, desdeFecha, sumarDias } from "../lib/fechas";
 import type {
   Ajustes,
@@ -694,6 +695,32 @@ export function crearApiMemoria(): Api {
         ? esperar("Anda. Este mes usaste 12 de 1.000 créditos (una búsqueda gasta 1).")
         : Promise.reject({ tipo: "validacion", mensaje: "Me falta la key del buscador (va en Ajustes)." }),
     obtenerGoogle: () => esperar(google),
+    // La interfaz se guarda en el navegador para que sobreviva a recargar la página.
+    obtenerInterfaz: () => {
+      const guardada = localStorage.getItem("nova-interfaz");
+      return esperar(guardada ? (JSON.parse(guardada) as Interfaz) : null);
+    },
+    guardarInterfaz: (interfaz) => {
+      localStorage.setItem("nova-interfaz", JSON.stringify(interfaz));
+      return esperar(interfaz);
+    },
+    // `?sinmusica` hace que no suene nada (la isla muestra la compu).
+    estadoIsla: () =>
+      esperar({
+        compu: { cpu: 18 + Math.round(Math.random() * 10), memoria: 54, bateria: { porcentaje: 82, enchufada: false } },
+        sonando: new URLSearchParams(window.location.search).has("sinmusica")
+          ? null
+          : { titulo: "Mariposa Tecknicolor", artistas: ["Fito Páez"], sonando: true, donde: "Spotify" },
+      }),
+    // En el navegador, las fotos de la maqueta (carpeta ignorada por git). Si
+    // no están, cada una falla al cargar y el panel queda azul sin foto.
+    fotosBoca: () =>
+      esperar(
+        Array.from({ length: 27 }, (_, i) => {
+          const n = String(i + 1).padStart(2, "0");
+          return `/.impeccable/mocks/silencio/fotos-boca/${n}${n === "26" ? ".png" : ".jpg"}`;
+        }),
+      ),
     obtenerSpotify: () => esperar(spotify),
     guardarClienteSpotify: (id) => {
       if (id.trim() && !/^[0-9a-f]{32}$/i.test(id.trim())) {
