@@ -702,6 +702,15 @@ export function crearApiMemoria(): Api {
           ? null
           : { titulo: "Mariposa Tecknicolor", artistas: ["Fito Páez"], sonando: true, donde: "Spotify" },
       }),
+    // En el navegador, las fotos de la maqueta (carpeta ignorada por git). Si
+    // no están, cada una falla al cargar y el panel queda azul sin foto.
+    fotosBoca: () =>
+      esperar(
+        Array.from({ length: 27 }, (_, i) => {
+          const n = String(i + 1).padStart(2, "0");
+          return `/.impeccable/mocks/silencio/fotos-boca/${n}${n === "26" ? ".png" : ".jpg"}`;
+        }),
+      ),
     obtenerSpotify: () => esperar(spotify),
     guardarClienteSpotify: (id) => {
       if (id.trim() && !/^[0-9a-f]{32}$/i.test(id.trim())) {

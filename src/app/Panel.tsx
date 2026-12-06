@@ -1,5 +1,8 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useLayoutEffect } from "react";
+import { enTauri } from "./puenteTauri";
+import { esDiaDeBoca } from "../lib/boca";
+import { useDatos } from "../store/datos";
 import { useAhora } from "../lib/useAhora";
 import { esferaSegun } from "../lib/voz";
 import { useAsistente } from "../store/asistente";
@@ -22,6 +25,7 @@ import { Respuesta } from "./Respuesta";
 import { cambioDeVista } from "../widgets/animacionWidget";
 import { Orbita, usePunteroSuave } from "./Orbita";
 import { CENTRO_Y as CENTRO_ESFERA, Nova } from "../nova/Nova";
+import { FondoBoca } from "../nova/FondoBoca";
 
 interface PanelProps {
   abierto: boolean;
@@ -44,17 +48,10 @@ const ANCHO_IZQUIERDA = "min(400px, 27cqw)";
 const ANCHO_DERECHA = "min(350px, 24cqw)";
 /** Las columnas se apilan; el widget adentro deja de ser absoluto. */
 const EN_COLUMNA = { position: "relative" } as const;
+/** En el navegador: `?boca` fuerza el día de Boca y `?sinboca`, un día común. */
+const parametros = new URLSearchParams(window.location.search);
+const FORZAR_BOCA = enTauri ? null : parametros.has("boca") ? true : parametros.has("sinboca") ? false : null;
 
-/**
- * Layout "esfera y río" (v0.9.1): el panel es un vidrio oscuro; Nova es una
- * esfera de partículas en el centro que se alimenta de un río que cruza la
- * pantalla, y los widgets ocupan las esquinas (saludo y Boca arriba a la
- * izquierda, pendientes y noticias arriba a la derecha, agenda y facu abajo).
- * Clic en el vidrio vacío cierra.
- *
- * El panel queda siempre montado (no se desmonta al cerrar) para que abrir sea
- * instantáneo.
- */
 /**
  * Mientras se edita algo, el resto del panel se apaga y deja de responder al
  * mouse: un clic ahí cae en el cielo y cancela la edición.
@@ -72,6 +69,17 @@ function Atenuable({ apagado, oculto, children }: { apagado: boolean; oculto: bo
   );
 }
 
+/**
+ * Layout "esfera y río" (v0.9.1): el panel es un vidrio oscuro; Nova es una
+ * esfera de partículas en el centro que se alimenta de un río que cruza la
+ * pantalla, y los widgets ocupan las esquinas (saludo y Boca arriba a la
+ * izquierda, pendientes y noticias arriba a la derecha, agenda y facu abajo).
+ * Clic en el vidrio vacío cierra.
+ *
+ * El panel queda siempre montado (no se desmonta al cerrar) para que abrir sea
+ * instantáneo. Los días que juega Boca, todo pasa a azul y oro con tus
+ * fotos de fondo (`data-boca` en `<html>`, ver tokens.css).
+ */
 export function Panel({ abierto, onCerrar, onSalidaCompleta }: PanelProps) {
   const ahora = useAhora();
   const momento = useCielo(abierto);
@@ -82,23 +90,25 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta }: PanelProps) {
   );
   const goles = usePanel((s) => s.goles);
   const despertares = usePanel((s) => s.despertares);
-  // El modo Boca llega en el paso siguiente (día de partido).
-  const boca = false;
+  // Día de Boca: juega hoy, está jugando o jugó hoy.
+  const futbol = useDatos((s) => s.futbol?.datos ?? null);
+  const boca = FORZAR_BOCA ?? esDiaDeBoca(futbol, ahora);
+  // Antes que los efectos de los hijos: Nova lee los colores ya cambiados.
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute("data-boca", boca);
+  }, [boca]);
   const reducido = useReducedMotion() ?? false;
   const puntero = usePunteroSuave(abierto && !reducido);
   const orbita = { puntero, reducido };
   const edicion = usePanel((s) => s.edicion);
   const editar = usePanel((s) => s.editar);
   const terminarEdicion = usePanel((s) => s.terminarEdicion);
-  // Un cambio de archivo esperando el "sí" (v0.7.1): como al editar, el
-  // resto se apaga, y las noticias (que quedan justo debajo) se esconden
-  // para dejarle lugar al antes y después.
-  // Un cambio de archivo o un borrador de Gmail ocupan más lugar: el resto se apaga.
+  // Un cambio de archivo o un borrador de Gmail esperando el "sí" ocupan más lugar: el resto se apaga.
   const confirmandoArchivo = useAsistente((s) => (s.cambio !== null || s.borrador !== null) && s.confirmacion !== null);
   /** Props para el envoltorio de cada widget según qué se está editando. */
-  const estado = (propio?: Edicion, debajoDeLaEsfera = false) => ({
+  const estado = (propio?: Edicion) => ({
     apagado: (edicion !== null && edicion !== propio) || confirmandoArchivo,
-    oculto: edicion === "ajustes" || (confirmandoArchivo && debajoDeLaEsfera),
+    oculto: edicion === "ajustes",
   });
   const alFrente = (propio: Edicion) => (edicion === propio ? "z-10" : "");
   // Dónde dejó cada widget (v0.7.1): se arrastran salvo mientras se edita algo.
@@ -127,7 +137,9 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta }: PanelProps) {
       // Contenedor de tamaño: las medidas cqw/cqh de la órbita son relativas al panel
       style={{ containerType: "size" }}
     >
-      {/* Nova: la esfera y el río, a pantalla completa y detrás de todo */}
+      {/* Los días de Boca, tus fotos detrás de todo */}
+      <FondoBoca abierto={abierto} boca={boca} />
+      {/* Nova: la esfera y el río, a pantalla completa y detrás de los widgets */}
       <Nova activa={abierto} estado={estadoEsfera} goles={goles} despertares={despertares} momento={momento} boca={boca} />
       {/* El lugar de la esfera: ningún widget se puede soltar encima */}
       <div

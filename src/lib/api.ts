@@ -1,7 +1,7 @@
 // Comandos de Rust, tipados (ver src-tauri/src/comandos.rs).
 // En el navegador (npm run dev sin Tauri) se usa una versión en memoria con
 // datos de ejemplo, para poder iterar la interfaz sin compilar Rust.
-import { Channel, invoke } from "@tauri-apps/api/core";
+import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { enTauri } from "../app/puenteTauri";
 import { crearApiMemoria } from "../mocks/apiMemoria";
 import type { EstadoIsla } from "./isla";
@@ -174,6 +174,8 @@ export interface Api {
   pausaPorAjustes(abierto: boolean): Promise<void>;
   /** La isla del panel (v0.9.1): procesador, memoria, batería y lo que suena. */
   estadoIsla(): Promise<EstadoIsla>;
+  /** Las fotos del día de Boca, como direcciones que el panel puede mostrar. */
+  fotosBoca(): Promise<string[]>;
   /** Spotify (v0.8): conectar con PKCE; el ID del cliente va al llavero. */
   obtenerSpotify(): Promise<VistaSpotify>;
   guardarClienteSpotify(id: string): Promise<VistaSpotify>;
@@ -309,6 +311,8 @@ const apiTauri: Api = {
   reanudarEscucha: () => invoke("reanudar_escucha"),
   pausaPorAjustes: (abierto) => invoke("pausa_por_ajustes", { abierto }),
   estadoIsla: () => invoke("estado_isla"),
+  // Rust da rutas del disco; `convertFileSrc` las pasa al protocolo `asset`.
+  fotosBoca: () => invoke<string[]>("fotos_boca").then((rutas) => rutas.map((r) => convertFileSrc(r))),
   obtenerSpotify: () => invoke("obtener_spotify"),
   guardarClienteSpotify: (id) => invoke("guardar_cliente_spotify", { id }),
   conectarSpotify: () => invoke("conectar_spotify"),
