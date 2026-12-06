@@ -124,7 +124,7 @@ export function AjustesVoz({ vista, alCambiar, alBajar, alCambiarKey }: Props) {
   return (
     <section className="mt-2 flex flex-col gap-3">
       <div>
-        <h3 className="font-display text-[17px] italic text-tinta-2">Voz</h3>
+        <h3 className="font-display text-[17px] text-tinta-2">Voz</h3>
         <p className="mt-1 text-[13px] leading-snug text-tinta-3">
           Al abrir el panel, Nova te escucha sola y te contesta hablando. Lo que decís se entiende en tu compu: tu audio no sale de acá.
         </p>

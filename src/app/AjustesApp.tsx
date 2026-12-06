@@ -58,7 +58,7 @@ export function AjustesSobreNova() {
 
   return (
     <section className="mt-2 flex flex-col gap-1.5">
-      <h3 className="font-display text-[17px] italic text-tinta-2">Sobre Nova</h3>
+      <h3 className="font-display text-[17px] text-tinta-2">Sobre Nova</h3>
       <p className="text-[15px] text-tinta-2">
         Versión {vista.version}
         {vista.instalada ? "" : " · de desarrollo"}
@@ -137,7 +137,7 @@ export function AjustesRespaldo() {
 
   return (
     <section className="mt-2 flex flex-col gap-1.5">
-      <h3 className="font-display text-[17px] italic text-tinta-2">Llevar Nova a otra compu</h3>
+      <h3 className="font-display text-[17px] text-tinta-2">Llevar Nova a otra compu</h3>
       <p className="text-[13px] leading-snug text-tinta-3">
         Un archivo con todo lo tuyo: agenda, responsabilidades, ajustes, keys y las conexiones de Google y Spotify, cifrado con
         una contraseña.

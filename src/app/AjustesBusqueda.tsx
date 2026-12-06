@@ -55,7 +55,7 @@ export function AjustesBusqueda() {
   return (
     <section className="mt-2 flex flex-col gap-4">
       <div>
-        <h3 className="font-display text-[17px] italic text-tinta-2">Buscar en internet</h3>
+        <h3 className="font-display text-[17px] text-tinta-2">Buscar en internet</h3>
         <p className="mt-1 text-[13px] leading-snug text-tinta-3">
           Para lo que Nova no sabe («¿quién ganó anoche River?», «¿a qué hora abre…?»): busca, lee unos pocos
           resultados y te contesta diciendo de dónde lo sacó, sin abrir el navegador.

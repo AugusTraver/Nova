@@ -23,7 +23,7 @@ export function AjustesGmail({ texto, alCambiar }: { texto: TextoGmail; alCambia
   return (
     <section className="mt-2 flex flex-col gap-3">
       <div>
-        <h3 className="font-display text-[17px] italic text-tinta-2">Mails que importan</h3>
+        <h3 className="font-display text-[17px] text-tinta-2">Mails que importan</h3>
         <p className="mt-1 text-[13px] leading-snug text-tinta-3">
           Además de los que Gmail marca como importantes. Direcciones o dominios, separados por comas.
         </p>

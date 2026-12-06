@@ -186,8 +186,8 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
       <section className="mt-2 flex flex-col gap-1.5">
         <h3 className="text-[13px] text-tinta-3">Atajo para abrir y cerrar Nova</h3>
         <div className="flex items-baseline gap-4">
-          <span aria-live="polite" className="font-display text-[22px] font-[350]">
-            {capturando ? <span className="italic text-tinta-2">Apretá la combinación…</span> : nombreAtajo(ajustes.atajo)}
+          <span aria-live="polite" className="font-display text-[22px] font-medium">
+            {capturando ? <span className="text-tinta-2">Apretá la combinación…</span> : nombreAtajo(ajustes.atajo)}
           </span>
           <BotonTexto onClick={() => setCapturando((c) => !c)}>{capturando ? "Cancelar" : "Cambiar"}</BotonTexto>
         </div>
@@ -212,7 +212,7 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
   const reglas = (
     <section className="mt-2 flex flex-col gap-4">
       <div>
-        <h3 className="font-display text-[17px] italic text-tinta-2">Responsabilidades automáticas</h3>
+        <h3 className="font-display text-[17px] text-tinta-2">Responsabilidades automáticas</h3>
         <p className="mt-1 text-[13px] leading-snug text-tinta-3">
           Cuando cargás un examen, una entrega o un cumpleaños, Nova te anota qué hacer antes.
         </p>

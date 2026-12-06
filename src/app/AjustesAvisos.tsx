@@ -10,7 +10,7 @@ export function AjustesAvisos({ avisos, alCambiar }: { avisos: TipoAjustesAvisos
   return (
     <section className="mt-2 flex flex-col gap-4">
       <div>
-        <h3 className="font-display text-[17px] italic text-tinta-2">Avisos</h3>
+        <h3 className="font-display text-[17px] text-tinta-2">Avisos</h3>
         <p className="mt-1 text-[13px] leading-snug text-tinta-3">
           Te aviso con una notificación de Windows aunque el panel esté cerrado. Si la tocás, se abre.{" "}
           <BotonTexto onClick={() => void api.probarAviso()}>Probar</BotonTexto>
