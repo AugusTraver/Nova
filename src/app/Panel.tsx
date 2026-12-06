@@ -153,7 +153,7 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta }: PanelProps) {
       <Isla abierto={abierto} />
 
       {/* Arriba a la izquierda: el saludo y Boca */}
-      <div className="flota absolute flex flex-col gap-7" style={{ top: ARRIBA, left: "var(--spacing-margen)", width: ANCHO_IZQUIERDA }}>
+      <div className="flota absolute flex flex-col gap-6" style={{ top: ARRIBA, left: "var(--spacing-margen)", width: ANCHO_IZQUIERDA }}>
         <Orbita {...orbita} arrastre={arrastre("resumen")} lado="izquierda" posicion={EN_COLUMNA} profundidad={6} retraso={0.04} vaiven={11}>
           <Atenuable {...estado()}>
             <ResumenDelDia ahora={ahora} />
@@ -167,7 +167,7 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta }: PanelProps) {
       </div>
 
       {/* Arriba a la derecha: pendientes y noticias */}
-      <div className="flota absolute flex flex-col gap-7" style={{ top: ARRIBA, right: "var(--spacing-margen)", width: ANCHO_DERECHA }}>
+      <div className="flota absolute flex flex-col gap-6" style={{ top: ARRIBA, right: "var(--spacing-margen)", width: ANCHO_DERECHA }}>
         <Orbita
           {...orbita}
           arrastre={arrastre("responsabilidades")}
@@ -255,14 +255,14 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta }: PanelProps) {
       <div
         data-obstaculo
         className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 flex-col items-center"
-        style={{ top: `calc(${CENTRO_Y} + ${RADIO} + 28px)`, width: "min(560px, 38cqw)" }}
+        style={{ top: `calc(${CENTRO_Y} + ${RADIO} + 28px)`, width: "min(560px, 34cqw)" }}
       >
         <Respuesta />
       </div>
       <motion.div
         data-obstaculo
         className="absolute left-1/2 flex -translate-x-1/2 justify-center"
-        style={{ bottom: "5cqh", width: "min(540px, 38cqw)" }}
+        style={{ bottom: "5cqh", width: "min(540px, 34cqw)" }}
         variants={reducido ? varianteSoloOpacidad : varianteZona(0.1)}
       >
         <BarraEntrada abierto={abierto} />

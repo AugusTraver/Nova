@@ -25,12 +25,12 @@ export function ResumenDelDia({ ahora }: { ahora: Date }) {
 
   return (
     <section onClick={(e) => e.stopPropagation()} className="text-left">
-      <h1 className="font-display text-[clamp(30px,2.8cqw,40px)] font-semibold leading-[1.1] tracking-[-0.03em]">{saludo(ahora)}.</h1>
+      <h1 className="font-display text-[clamp(28px,min(2.8cqw,4.6cqh),40px)] font-semibold leading-[1.1] tracking-[-0.03em]">{saludo(ahora)}.</h1>
       <p className="mt-2 text-[15px] leading-6 text-tinta-2">
         {fechaLarga(ahora)}, {formatearHora(ahora)}
         {tiempo && <span className="text-tinta-3"> · {tiempo}</span>}
       </p>
-      <p className="mt-4 max-w-[40ch] text-[17px] leading-[26px] text-tinta-2">
+      <p className="mt-3 max-w-[40ch] text-[17px] leading-[26px] text-tinta-2">
         Hoy tenés <span className="text-tinta">{plural(eventosHoy.length, "evento", "eventos", "ningún evento")}</span>
         {primeroConHora && <> desde las {horaDe(primeroConHora.inicio)}</>} y{" "}
         <span className="text-tinta">{plural(paraHoy.length, "cosa pendiente", "cosas pendientes", "nada pendiente")}</span> para hoy.

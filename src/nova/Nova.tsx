@@ -15,7 +15,7 @@ import {
 } from "./particulas";
 
 /** Dónde está el centro de la esfera, en fracción del alto de la pantalla. */
-export const CENTRO_Y = 0.45;
+export const CENTRO_Y = 0.47;
 
 const PUNTOS_ESFERA = 1900;
 /** Gotas del río por cada px de ancho. */
