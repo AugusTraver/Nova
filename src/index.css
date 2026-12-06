@@ -60,6 +60,64 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   backdrop-filter: blur(18px);
 }
 
+/* Ajustes a pantalla completa (v0.9.1) */
+.ajustes {
+  background: var(--color-fondo-ajustes);
+}
+/* Una tecla dibujada: "Esc", "Q", "E" */
+.tecla {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-tinta-2);
+  box-shadow: inset 0 0 0 1px var(--color-tinta-4);
+}
+.boton-ajustes {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-tinta-2);
+  box-shadow: inset 0 0 0 1px var(--color-tinta-4);
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    transform 0.15s;
+}
+.boton-ajustes:hover {
+  background: var(--color-tinta-4);
+  color: var(--color-tinta);
+}
+.boton-ajustes:active {
+  transform: scale(0.97);
+}
+.boton-ajustes.principal {
+  background: var(--color-acento);
+  color: var(--color-sobre-acento);
+  box-shadow: none;
+}
+.boton-ajustes:disabled {
+  opacity: 0.5;
+}
+
+/* La fila con el mouse o el foco se resalta */
+.fila-ajuste {
+  transition: background-color 0.15s;
+}
+.fila-ajuste:hover,
+.fila-ajuste:focus-within {
+  background: var(--color-acento-suave);
+}
+
 .flota {
   text-shadow:
     0 0 16px var(--color-halo-texto),

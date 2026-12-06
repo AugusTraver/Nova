@@ -90,6 +90,8 @@
   --color-acento-suave: color-mix(in oklab, var(--color-acento) 25%, transparent);
   --color-resalte: color-mix(in oklab, var(--color-acento) 28%, transparent);
   --color-aviso: #ff9f0a;
+  /* El texto sobre un botón del color de acento */
+  --color-sobre-acento: #ffffff;
   --font-display: "Geist Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-sans: "Geist Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   /* Partículas: color principal, segundo color y el brillo de la esfera (noche) */
@@ -98,6 +100,8 @@
   --particula-brillo: 70, 110, 255;
   /* Velo sobre las fotos del día de Boca */
   --velo-boca: 6, 22, 80;
+  /* Ajustes a pantalla completa: casi opaco, para leer tranquilo */
+  --color-fondo-ajustes: rgb(12 14 20 / 0.97);
   font-family: var(--font-sans);
 }
 
@@ -141,6 +145,7 @@
 }
 .tema[data-acento="oro"] {
   --color-acento: #ffcc1a;
+  --color-sobre-acento: #1a1400;
 }
 
 /* Fondo negro: casi opaco */
@@ -152,8 +157,10 @@
 /* Día de partido: todo azul y oro (va al final, así le gana a lo anterior) */
 .tema[data-boca] {
   --color-vidrio: rgb(7 22 64 / 0.62);
+  --color-fondo-ajustes: rgb(6 18 54 / 0.97);
   --color-halo-texto: rgb(7 22 64 / 0.95);
   --color-acento: #ffcc1a;
+  --color-sobre-acento: #1a1400;
   --color-aviso: #ff8f6b;
   --particula-1: 255, 204, 26;
   --particula-2: 190, 214, 255;

@@ -1,6 +1,9 @@
-import { useEffect, useState } from "react";
-import { BotonTexto, Formulario, Interruptor } from "../components/Formulario";
-import { type Pestana, Pestanas } from "../components/Pestanas";
+import { type SyntheticEvent, useEffect, useId, useRef, useState } from "react";
+import { BotonTexto, Interruptor } from "../components/Formulario";
+import { pestanaPorAtajo, pestanaPorTecla } from "../lib/pestanas";
+import type { Interfaz } from "../lib/interfaz";
+import { useInterfaz } from "../store/interfaz";
+import { AjustesInterfaz, VistaPrevia } from "./AjustesInterfaz";
 import { api, mensajeDeError, mensajeDelAsistente } from "../lib/api";
 import { atajoDesdeTecla, nombreAtajo } from "../lib/atajo";
 import type {
@@ -37,13 +40,54 @@ const REGLAS: { clave: keyof Reglas; texto: string; ayuda: string }[] = [
   { clave: "cumpleanos", texto: "Antes de un cumpleaños", ayuda: "{persona} es de quién es el cumple" },
 ];
 
-type ClavePestana = "general" | "asistente" | "voz" | "conexiones" | "compu" | "avisos" | "datos";
+type ClavePestana = "general" | "interfaz" | "asistente" | "voz" | "conexiones" | "compu" | "avisos" | "datos";
+
+interface Pestana {
+  clave: ClavePestana;
+  texto: string;
+  /** Lo que dice el panel de la derecha cuando no hay ninguna fila elegida. */
+  descripcion: string;
+  contenido: React.ReactNode;
+}
+
+/** Lo que explica el panel de la derecha: la fila con el mouse o el foco. */
+interface Ayuda {
+  titulo: string;
+  texto: string;
+}
+
+/** Sube la fila (o el grupo) con `data-ayuda` más cercana al elemento. */
+function ayudaDe(objetivo: EventTarget | null): Ayuda | null {
+  const el = objetivo instanceof Element ? objetivo.closest<HTMLElement>("[data-ayuda]") : null;
+  if (!el?.dataset.ayuda) return null;
+  return { titulo: el.dataset.titulo ?? "", texto: el.dataset.ayuda };
+}
+
+/** Escribiendo en un campo, Q y E son letras, no atajos. */
+function escribiendo(el: EventTarget | null): boolean {
+  return el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+}
+
+interface AjustesProps {
+  alTerminar: () => void;
+  /** El panel está a la vista (si se cierra con Ajustes abierto, al volver siguen ahí). */
+  abierto: boolean;
+}
 
 /**
- * Ajustes por pestañas (v0.8): se ve una a la vez y hay un solo "Guardar" para
- * todas. Calendar y Búsqueda se guardan solas, como antes.
+ * Ajustes a pantalla completa (v0.9.1): las pestañas arriba (también con Q y
+ * E), los ajustes a la izquierda y a la derecha la explicación de lo que
+ * tenés seleccionado (o la vista previa, en Interfaz). Abajo, "Descartar
+ * cambios", "Volver" (Esc) y un solo "Guardar" para todo. Calendar y
+ * Búsqueda se guardan solas, como antes.
  */
-export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
+export function Ajustes(props: AjustesProps) {
+  // "Descartar cambios" vuelve a armar todo desde lo guardado.
+  const [vuelta, setVuelta] = useState(0);
+  return <ContenidoAjustes key={vuelta} {...props} alDescartar={() => setVuelta((v) => v + 1)} />;
+}
+
+function ContenidoAjustes({ alTerminar, abierto, alDescartar }: AjustesProps & { alDescartar: () => void }) {
   const recargar = useDatos((s) => s.recargar);
   const [ajustes, setAjustes] = useState<TipoAjustes | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,16 +106,22 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
   const [compu, setCompu] = useState<VistaAjustesCompu | null>(null);
   const [keyYoutube, setKeyYoutube] = useState<string | null>(null);
   const [gmail, setGmail] = useState<TextoGmail | null>(null);
+  const [interfaz, setInterfaz] = useState<Interfaz>(() => useInterfaz.getState().guardada);
+  const [ayuda, setAyuda] = useState<Ayuda | null>(null);
+  const base = useId();
+  const botones = useRef<(HTMLButtonElement | null)[]>([]);
   // Los widgets vuelven a su lugar en el momento (no esperan a "Guardar").
   const widgetsMovidos = useDisposicion((s) => Object.keys(s.disposicion).length > 0);
   const restablecerWidgets = useDisposicion((s) => s.restablecer);
 
-  // Mientras Ajustes está abierto Nova no escucha (ni "Oye Nova"). Si se
-  // cierra el panel con Ajustes abierto, Rust levanta la pausa igual.
+  // Mientras Ajustes está a la vista Nova no escucha (ni "Oye Nova"). Si se
+  // cierra el panel con Ajustes abierto, Rust levanta la pausa; al volver a
+  // abrirlo, Ajustes sigue ahí y la pausa se vuelve a pedir.
   useEffect(() => {
+    if (!abierto) return;
     void api.pausaPorAjustes(true).catch(() => {});
     return () => void api.pausaPorAjustes(false).catch(() => {});
-  }, []);
+  }, [abierto]);
 
   useEffect(() => {
     api.obtenerAjustes().then(setAjustes, (e: unknown) => setError(mensajeDeError(e)));
@@ -160,6 +210,7 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
       if (noticias) await api.guardarAjustesNoticias(noticias);
       if (clima) await api.guardarAjustesClima(clima);
       if (voz) await api.guardarAjustesVoz(voz.ajustes);
+      if (interfaz !== useInterfaz.getState().guardada) await useInterfaz.getState().aplicar(interfaz);
       // Las reglas pueden haber creado o borrado automáticas
       await recargar("responsabilidades", "futbol", "noticias", "clima");
       alTerminar();
@@ -172,10 +223,12 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
 
   if (!ajustes) {
     return (
-      <p className="text-[15px] text-tinta-3">
-        {error ?? "Cargando ajustes…"}{" "}
-        {error && <BotonTexto onClick={alTerminar}>Volver</BotonTexto>}
-      </p>
+      <div className="ajustes grid h-full place-items-center">
+        <p className="text-[15px] text-tinta-2">
+          {error ?? "Cargando ajustes…"}{" "}
+          {error && <BotonTexto onClick={alTerminar}>Volver</BotonTexto>}
+        </p>
+      </div>
     );
   }
 
@@ -253,11 +306,23 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
     </section>
   );
 
-  const pestanas: Pestana<ClavePestana>[] = [
-    { clave: "general", texto: "General", contenido: general },
+  const pestanas: Pestana[] = [
+    {
+      clave: "general",
+      texto: "General",
+      descripcion: "Cómo te llama Nova, el atajo para abrirla, el arranque con Windows y los widgets.",
+      contenido: general,
+    },
+    {
+      clave: "interfaz",
+      texto: "Interfaz",
+      descripcion: "Cómo se ve el panel. Elegí un estilo o cambiale piezas; la vista previa lo muestra antes de guardarlo.",
+      contenido: <AjustesInterfaz interfaz={interfaz} alCambiar={setInterfaz} />,
+    },
     {
       clave: "asistente",
       texto: "Asistente",
+      descripcion: "Qué inteligencia artificial usa Nova para contestarte, y sus keys (van al llavero de Windows).",
       contenido: ia && (
         <AjustesAsistente
           ia={ia}
@@ -272,6 +337,7 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
     {
       clave: "voz",
       texto: "Voz",
+      descripcion: "Cómo te escucha y con qué voz te habla, y la palabra «Oye Nova».",
       contenido: voz && (
         <AjustesVoz
           vista={voz}
@@ -286,6 +352,7 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
     {
       clave: "conexiones",
       texto: "Conexiones",
+      descripcion: "Google Calendar, Gmail, Spotify y el buscador de internet.",
       contenido: (
         <>
           <AjustesCalendar />
@@ -298,6 +365,7 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
     {
       clave: "compu",
       texto: "Compu",
+      descripcion: "Qué carpetas y programas puede usar Nova en la compu.",
       contenido: compu && (
         <AjustesCompu
           ajustes={compu.ajustes}
@@ -312,6 +380,7 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
     {
       clave: "avisos",
       texto: "Avisos",
+      descripcion: "Cuándo te avisa Nova y las responsabilidades que anota sola.",
       contenido: (
         <>
           {avisos && <AjustesAvisos avisos={avisos} alCambiar={setAvisos} />}
@@ -322,6 +391,7 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
     {
       clave: "datos",
       texto: "Datos",
+      descripcion: "Fútbol, noticias y clima, y cómo llevar Nova a otra compu.",
       contenido: (
         <>
           {jugadores && noticias && clima && (
@@ -341,9 +411,200 @@ export function Ajustes({ alTerminar }: { alTerminar: () => void }) {
     },
   ];
 
+  const indice = Math.max(
+    0,
+    pestanas.findIndex((p) => p.clave === pestana),
+  );
+  const irA = (destino: number, enfocar: boolean) => {
+    setPestana(pestanas[destino].clave);
+    setAyuda(null);
+    if (enfocar) botones.current[destino]?.focus();
+  };
+
   return (
-    <Formulario titulo="Ajustes" error={error} guardando={guardando} alGuardar={() => void guardar()} alCancelar={alTerminar}>
-      <Pestanas etiqueta="Secciones de Ajustes" pestanas={pestanas} elegida={pestana} alElegir={setPestana} />
-    </Formulario>
+    <AjustesPantalla
+      pestanas={pestanas}
+      indice={indice}
+      irA={irA}
+      base={base}
+      botones={botones}
+      ayuda={ayuda}
+      alAyuda={setAyuda}
+      derecha={pestana === "interfaz" ? <VistaPrevia interfaz={interfaz} /> : null}
+      error={error}
+      guardando={guardando}
+      alGuardar={() => void guardar()}
+      alVolver={alTerminar}
+      alDescartar={alDescartar}
+    />
+  );
+}
+
+interface PantallaProps {
+  pestanas: Pestana[];
+  indice: number;
+  irA: (destino: number, enfocar: boolean) => void;
+  base: string;
+  botones: React.RefObject<(HTMLButtonElement | null)[]>;
+  ayuda: Ayuda | null;
+  alAyuda: (ayuda: Ayuda | null) => void;
+  /** Lo que va arriba del panel de la derecha (la vista previa en Interfaz). */
+  derecha: React.ReactNode;
+  error: string | null;
+  guardando: boolean;
+  alGuardar: () => void;
+  alVolver: () => void;
+  alDescartar: () => void;
+}
+
+/** El armado de la pantalla de Ajustes: pestañas, dos columnas y la barra de abajo. */
+function AjustesPantalla({
+  pestanas,
+  indice,
+  irA,
+  base,
+  botones,
+  ayuda,
+  alAyuda,
+  derecha,
+  error,
+  guardando,
+  alGuardar,
+  alVolver,
+  alDescartar,
+}: PantallaProps) {
+  const elegida = pestanas[indice];
+
+  // Al entrar, el foco va a la pestaña (si no, queda en la barra de Nova, que está debajo).
+  const montado = useRef(false);
+  useEffect(() => {
+    if (montado.current) return;
+    montado.current = true;
+    botones.current[indice]?.focus();
+  }, [botones, indice]);
+
+  // Q y E cambian de pestaña desde cualquier lado (salvo escribiendo).
+  useEffect(() => {
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || escribiendo(e.target)) return;
+      const destino = pestanaPorAtajo(e.key, indice, pestanas.length);
+      if (destino === null) return;
+      e.preventDefault();
+      // Si el foco estaba en una pestaña, pasa a la nueva.
+      irA(destino, botones.current.some((b) => b === document.activeElement));
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [indice, pestanas.length, irA]);
+
+  // No es un <form>: adentro va la vista previa, que tiene su propia barra
+  // (un form no puede ir dentro de otro). Enter en un campo guarda igual.
+  const alTeclearEnter = (e: React.KeyboardEvent) => {
+    const el = e.target;
+    if (e.key !== "Enter" || !(el instanceof HTMLInputElement) || ["checkbox", "radio", "button"].includes(el.type)) return;
+    e.preventDefault();
+    if (!guardando) alGuardar();
+  };
+  const mirar = (e: SyntheticEvent) => {
+    const nueva = ayudaDe(e.target);
+    if (nueva) alAyuda(nueva);
+  };
+
+  return (
+    <div role="region" aria-label="Ajustes" onKeyDown={alTeclearEnter} className="ajustes flex h-full flex-col">
+      <header className="flex h-16 shrink-0 items-center gap-8 border-b border-tinta-4 px-[var(--spacing-margen)]">
+        <h1 className="w-40 shrink-0 text-[20px] font-semibold tracking-[-0.01em]">{elegida.texto}</h1>
+        <div
+          role="tablist"
+          aria-label="Secciones de Ajustes"
+          onKeyDown={(e) => {
+            const destino = pestanaPorTecla(e.key, indice, pestanas.length);
+            if (destino === null) return;
+            e.preventDefault();
+            irA(destino, true);
+          }}
+          className="flex h-full flex-1 items-stretch justify-center gap-1"
+        >
+          <span aria-hidden className="tecla self-center">
+            Q
+          </span>
+          {pestanas.map((p, i) => {
+            const activa = i === indice;
+            return (
+              <button
+                key={p.clave}
+                ref={(el) => {
+                  botones.current[i] = el;
+                }}
+                type="button"
+                role="tab"
+                id={`${base}-pestana-${p.clave}`}
+                aria-selected={activa}
+                aria-controls={`${base}-panel-${p.clave}`}
+                tabIndex={activa ? 0 : -1}
+                onClick={() => irA(i, false)}
+                className={`relative px-4 text-[15px] font-medium transition-colors duration-150 ${
+                  activa ? "bg-tinta-4 text-tinta" : "text-tinta-2 hover:bg-tinta-4/60 hover:text-tinta"
+                }`}
+              >
+                {p.texto}
+                {activa && <span aria-hidden className="absolute inset-x-0 bottom-0 h-[2px] bg-acento" />}
+              </button>
+            );
+          })}
+          <span aria-hidden className="tecla self-center">
+            E
+          </span>
+        </div>
+        <span className="w-40 shrink-0" />
+      </header>
+
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div
+          className="min-h-0 overflow-y-auto border-r border-tinta-4 px-[var(--spacing-margen)] py-8"
+          onPointerOver={mirar}
+          onFocus={mirar}
+        >
+          {pestanas.map((p, i) => (
+            <div
+              key={p.clave}
+              role="tabpanel"
+              id={`${base}-panel-${p.clave}`}
+              aria-labelledby={`${base}-pestana-${p.clave}`}
+              hidden={i !== indice}
+              className="mx-auto flex max-w-[720px] flex-col gap-3.5"
+            >
+              {p.contenido}
+            </div>
+          ))}
+        </div>
+
+        <aside aria-live="polite" className="flex min-h-0 flex-col gap-6 overflow-y-auto px-12 py-10">
+          {derecha}
+          <div>
+            <h2 className="text-[24px] font-semibold leading-tight tracking-[-0.01em]">{ayuda?.titulo || elegida.texto}</h2>
+            <p className="mt-3 max-w-[52ch] text-[15px] leading-[24px] text-tinta-2">{ayuda?.texto ?? elegida.descripcion}</p>
+          </div>
+        </aside>
+      </div>
+
+      <footer className="flex h-16 shrink-0 items-center gap-3 border-t border-tinta-4 px-[var(--spacing-margen)]">
+        <p aria-live="polite" className="min-w-0 flex-1 truncate text-[14px] text-aviso">
+          {error}
+        </p>
+        <button type="button" onClick={alDescartar} className="boton-ajustes">
+          Descartar cambios
+        </button>
+        <button type="button" onClick={alVolver} className="boton-ajustes">
+          <span aria-hidden className="tecla">
+            Esc
+          </span>
+          Volver
+        </button>
+        <button type="button" onClick={alGuardar} disabled={guardando} className="boton-ajustes principal">
+          {guardando ? "Guardando…" : "Guardar"}
+        </button>
+      </footer>
+    </div>
   );
 }

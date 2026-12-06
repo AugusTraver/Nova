@@ -247,7 +247,7 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta, previa }: PanelProp
       style={{ containerType: "size" }}
     >
       {/* Los días de Boca, tus fotos detrás de todo */}
-      <FondoBoca abierto={abierto} boca={boca && interfaz.fotosBoca} />
+      <FondoBoca abierto={abierto} boca={boca && interfaz.fotosBoca} fija={enPrevia} />
       {/* Nova, a pantalla completa y detrás de los widgets */}
       {interfaz.centro !== "nada" && (
         <Nova
@@ -271,7 +271,7 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta, previa }: PanelProp
       />
 
       {/* Arriba, al medio: la isla */}
-      {interfaz.isla && !enPrevia && <Isla abierto={abierto} />}
+      {interfaz.isla && <Isla abierto={abierto} />}
 
       {/* Los widgets, por zonas */}
       {ZONAS.map((zona) => {
@@ -314,7 +314,7 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta, previa }: PanelProp
             exit={{ opacity: 0, transition: { duration: 0.12 } }}
             onClick={(e) => e.stopPropagation()}
           >
-            <Ajustes alTerminar={terminarEdicion} />
+            <Ajustes alTerminar={terminarEdicion} abierto={abierto} />
           </motion.div>
         )}
       </AnimatePresence>

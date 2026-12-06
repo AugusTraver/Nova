@@ -29,7 +29,7 @@ function cargarImagen(url: string): Promise<HTMLImageElement> {
  * pantalla van a un costado y se funden con el fondo. Sin fotos o si fallan,
  * queda el azul solo.
  */
-export function FondoBoca({ abierto, boca }: { abierto: boolean; boca: boolean }) {
+export function FondoBoca({ abierto, boca, fija = false }: { abierto: boolean; boca: boolean; fija?: boolean }) {
   const [fotos, setFotos] = useState<string[] | null>(null);
   const [foto, setFoto] = useState<Foto | null>(null);
   const [lista, setLista] = useState(false);
@@ -53,8 +53,10 @@ export function FondoBoca({ abierto, boca }: { abierto: boolean; boca: boolean }
     setLista(false);
     void (async () => {
       for (let intento = 0; intento < Math.min(INTENTOS, fotos.length); intento++) {
-        const { indice, proximo } = siguienteFoto(Number(localStorage.getItem(CLAVE) ?? 0), fotos.length);
-        localStorage.setItem(CLAVE, String(proximo));
+        // La vista previa de Ajustes muestra una sin correr la cuenta.
+        const guardado = Number(localStorage.getItem(CLAVE) ?? 0) + (fija ? intento : 0);
+        const { indice, proximo } = siguienteFoto(guardado, fotos.length);
+        if (!fija) localStorage.setItem(CLAVE, String(proximo));
         const url = fotos[indice];
         try {
           const imagen = await cargarImagen(url);
@@ -72,7 +74,7 @@ export function FondoBoca({ abierto, boca }: { abierto: boolean; boca: boolean }
     return () => {
       vigente = false;
     };
-  }, [abierto, boca, fotos]);
+  }, [abierto, boca, fotos, fija]);
 
   if (!boca) return null;
   return (
