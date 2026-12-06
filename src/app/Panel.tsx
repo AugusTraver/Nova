@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { type CSSProperties, type ReactNode, useEffect } from "react";
+import { type CSSProperties, lazy, type ReactNode, Suspense, useEffect } from "react";
 import { esDiaDeBoca } from "../lib/boca";
 import { bocaActivo, type Interfaz } from "../lib/interfaz";
 import { type IdOrden, ORDENES, ZONAS, type Zona } from "../lib/ordenes";
@@ -22,12 +22,15 @@ import { Noticias } from "../widgets/Noticias";
 import { Responsabilidades } from "../widgets/Responsabilidades";
 import { ResumenDelDia } from "../widgets/ResumenDelDia";
 import { Ajustes } from "./Ajustes";
-import { varianteSoloOpacidad, varianteVelo, varianteZona } from "./animaciones";
+import { varianteEsfera, varianteHalo, varianteSoloOpacidad, varianteVelo, varianteZona } from "./animaciones";
 import { BarraEntrada } from "./BarraEntrada";
 import { Isla } from "./Isla";
 import { Orbita, usePunteroSuave } from "./Orbita";
 import { enTauri } from "./puenteTauri";
 import { Respuesta } from "./Respuesta";
+
+/** La esfera de luz de Atmósfera trae three.js: se baja solo si alguien la elige. */
+const Esfera = lazy(() => import("../esfera/Esfera"));
 
 /*
  * Geometría. Las medidas son relativas al panel (unidades cq). Cada orden
@@ -249,7 +252,7 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta, previa }: PanelProp
       {/* Los días de Boca, tus fotos detrás de todo */}
       <FondoBoca abierto={abierto} boca={boca && interfaz.fotosBoca} fija={enPrevia} />
       {/* Nova, a pantalla completa y detrás de los widgets */}
-      {interfaz.centro !== "nada" && (
+      {interfaz.centro === "esferaRio" && (
         <Nova
           activa={abierto && !enAjustes}
           estado={enPrevia ? "reposo" : estadoEsfera}
@@ -261,6 +264,28 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta, previa }: PanelProp
           quieta={!interfaz.movimiento}
           acento={interfaz.acento}
         />
+      )}
+      {/* La esfera de luz de Atmósfera, con su halo que tiñe el cielo */}
+      {interfaz.centro === "esferaLuz" && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute left-1/2 -translate-x-1/2 -translate-y-1/2"
+          style={{ top: CENTRO_Y, width: `calc(${geometria.radio} * 2)`, height: `calc(${geometria.radio} * 2)` }}
+        >
+          <motion.div className="halo absolute -inset-[70%]" variants={quieto ? varianteSoloOpacidad : varianteHalo} />
+          <motion.div className="absolute inset-0" variants={quieto ? varianteSoloOpacidad : varianteEsfera}>
+            <Suspense fallback={null}>
+              <Esfera
+                activa={abierto && !enAjustes}
+                momento={momento}
+                estado={enPrevia ? "reposo" : estadoEsfera}
+                goles={enPrevia ? 0 : goles}
+                despertares={enPrevia ? 0 : despertares}
+                colores={`${interfaz.acento}-${boca}-${interfaz.fondo}`}
+              />
+            </Suspense>
+          </motion.div>
+        </div>
       )}
       {/* El lugar de la esfera: ningún widget se puede soltar encima */}
       <div

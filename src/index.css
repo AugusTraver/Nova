@@ -48,6 +48,21 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   transition: background-color 0.8s var(--ease-salida);
 }
 
+/* Fondo "cielo" de Atmósfera (los días de Boca gana el azul) */
+.tema[data-fondo="cielo"]:not([data-boca]).cielo {
+  --alto: color-mix(in srgb, var(--color-cielo-alto) var(--opacidad-cielo), transparent);
+  --medio: color-mix(in srgb, var(--color-cielo-medio) var(--opacidad-cielo), transparent);
+  --horizonte: color-mix(in srgb, var(--color-cielo-horizonte) var(--opacidad-cielo), transparent);
+  background:
+    radial-gradient(120% 55% at 50% 108%, color-mix(in srgb, var(--color-cielo-horizonte), var(--color-luz) 22%) 0%, transparent 70%),
+    linear-gradient(to bottom, var(--alto) 0%, var(--medio) 58%, var(--horizonte) 100%);
+}
+
+/* Halo de la esfera de luz: tiñe el cielo a su alrededor */
+.halo {
+  background: radial-gradient(closest-side, var(--color-halo) 0%, transparent 100%);
+}
+
 /* Texto que flota sobre el río o sobre una foto: un halo oscuro lo despega */
 /* Widgets en tarjetas (Ajustes > Interfaz): una placa de vidrio detrás de cada uno */
 .tema[data-widgets="tarjetas"] .widget {
@@ -62,6 +77,14 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 
 /* Ajustes a pantalla completa (v0.9.1) */
 .ajustes {
+  /* Siempre oscuro: con el cielo claro de Atmósfera vuelve la tinta clara */
+  color-scheme: dark;
+  --color-tinta: #f5f5f7;
+  --color-tinta-2: rgb(245 245 247 / 0.72);
+  --color-tinta-3: rgb(245 245 247 / 0.54);
+  --color-tinta-4: rgb(245 245 247 / 0.12);
+  --color-campo: rgb(255 255 255 / 0.07);
+  color: var(--color-tinta);
   background: var(--color-fondo-ajustes);
 }
 /* Una tecla dibujada: "Esc", "Q", "E" */
