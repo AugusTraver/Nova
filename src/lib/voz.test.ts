@@ -40,6 +40,7 @@ describe("voz", () => {
       vozEleven: "",
       modeloEleven: "eleven_flash_v2_5",
       vozOpenai: "coral",
+      pausa: "normal",
     };
     expect(vozQueHabla(base, ["azure"])).toBe("azure");
     expect(vozQueHabla({ ...base, regionAzure: "  " }, ["azure"])).toBe("local");

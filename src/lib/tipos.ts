@@ -490,7 +490,12 @@ export interface AjustesVoz {
   modeloEleven: "eleven_flash_v2_5" | "eleven_multilingual_v2";
   /** La voz de OpenAI ("coral"). */
   vozOpenai: string;
+  /** Cuánto silencio espera antes de mandar lo que dijiste (v0.9.1). */
+  pausa: PausaVoz;
 }
+
+/** Corta: 0,9 s (como hasta v0.9). Normal: 1,5 s. Larga: 2,3 s (`voz/vad.rs`). */
+export type PausaVoz = "corta" | "normal" | "larga";
 
 /** Una voz de la cuenta de ElevenLabs. */
 export interface VozDeCuenta {

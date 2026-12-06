@@ -20,6 +20,7 @@ let ajustes: AjustesVoz = {
   vozEleven: "",
   modeloEleven: "eleven_flash_v2_5",
   vozOpenai: "coral",
+  pausa: "normal",
 };
 let conKey: ProveedorVoz[] = [];
 const nombres: Record<ProveedorVoz, string> = { azure: "Azure", elevenlabs: "ElevenLabs", openai: "OpenAI", local: "la voz local" };

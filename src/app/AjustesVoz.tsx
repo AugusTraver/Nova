@@ -295,6 +295,20 @@ export function AjustesVoz({ vista, alCambiar, alBajar, alCambiarKey }: Props) {
               alCambiar={(microfono) => cambiar({ microfono })}
             />
           )}
+          <Opciones
+            etiqueta="Tiempo para pensar"
+            opciones={[
+              { valor: "corta", texto: "Poco" },
+              { valor: "normal", texto: "Normal" },
+              { valor: "larga", texto: "Mucho" },
+            ]}
+            valor={ajustes.pausa}
+            alCambiar={(pausa) => cambiar({ pausa })}
+          />
+          <Ayuda>
+            Cuánto silencio espera Nova antes de mandar lo que dijiste: poco es casi un segundo, normal un segundo y
+            medio y mucho más de dos. Si te corta a mitad de frase cuando te quedás pensando, subilo.
+          </Ayuda>
           <Interruptor
             texto="Abrir con «Oye Nova» aunque el panel esté cerrado"
             valor={ajustes.palabraClave}

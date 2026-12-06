@@ -71,6 +71,9 @@ pub struct AjustesVoz {
     pub modelo_eleven: String,
     /// La voz de OpenAI ("coral").
     pub voz_openai: String,
+    /// Cuánto silencio espera antes de mandar lo que dijiste (v0.9.1). Lo
+    /// guardado antes no lo tiene: queda la normal (1,5 s).
+    pub pausa: vad::Pausa,
 }
 
 impl Default for AjustesVoz {
@@ -89,6 +92,7 @@ impl Default for AjustesVoz {
             voz_eleven: String::new(),
             modelo_eleven: elevenlabs::MODELO_POR_DEFECTO.into(),
             voz_openai: openai::VOZ_POR_DEFECTO.into(),
+            pausa: vad::Pausa::default(),
         }
     }
 }

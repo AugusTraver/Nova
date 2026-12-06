@@ -7,7 +7,37 @@
 //! siendo el piso). Voz es lo que suena bastante más fuerte que eso. Sin modelos ni dependencias, y se testea con señales
 //! inventadas. Trabaja en cuadros de 30 ms a 16 kHz.
 
+use serde::{Deserialize, Serialize};
+
 use super::audio::rms;
+
+/// Cuánto silencio espera Nova antes de mandar lo que dijiste (Ajustes >
+/// Voz, v0.9.1). Hasta v0.9 era siempre 0,9 s: si te trababas o te quedabas
+/// pensando un segundo, mandaba el pedido a medias.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Pausa {
+    Corta,
+    #[default]
+    Normal,
+    Larga,
+}
+
+impl Pausa {
+    /// Los milisegundos de silencio seguido que terminan el pedido.
+    pub fn ms(self) -> u32 {
+        match self {
+            Pausa::Corta => 900,
+            Pausa::Normal => 1500,
+            Pausa::Larga => 2300,
+        }
+    }
+
+    /// Los ajustes del detector con esta pausa.
+    pub fn ajustes(self) -> AjustesVad {
+        AjustesVad { ms_de_silencio_final: self.ms(), ..AjustesVad::default() }
+    }
+}
 
 /// 30 ms a 16 kHz.
 pub const MUESTRAS_POR_CUADRO: usize = 480;
@@ -99,6 +129,11 @@ impl Vad {
     /// El audio del pedido en curso (para la transcripción en vivo).
     pub fn audio_actual(&self) -> Option<&[f32]> {
         self.pedido.as_deref()
+    }
+
+    /// Cambia cuánto silencio termina el pedido (sirve también a mitad de uno).
+    pub fn cambiar_pausa(&mut self, pausa: Pausa) {
+        self.ajustes.ms_de_silencio_final = pausa.ms();
     }
 
     /// Vuelve a empezar (por ejemplo, después de que Nova habló: lo que se
@@ -204,6 +239,32 @@ mod tests {
         let segundos = audio.len() as f32 / 16_000.0;
         assert!((1.8..2.2).contains(&segundos), "{segundos}");
         assert!(!vad.hablando());
+    }
+
+    #[test]
+    fn con_pausa_normal_aguanta_un_segundo_pensando() {
+        let mut vad = Vad::new(Pausa::Normal.ajustes());
+        pasar(&mut vad, 0.003, 900);
+        pasar(&mut vad, 0.2, 600);
+        // Se queda pensando 1,2 s: con la corta ya se habría mandado.
+        assert!(pasar(&mut vad, 0.003, 1200).is_empty());
+        assert!(pasar(&mut vad, 0.2, 600).is_empty());
+        // Y al terminar de verdad, se manda.
+        let fin = pasar(&mut vad, 0.003, 1800);
+        assert!(matches!(fin.as_slice(), [EventoVad::Termino(_)]), "{fin:?}");
+    }
+
+    #[test]
+    fn la_pausa_se_puede_cambiar_y_se_lee_de_lo_guardado() {
+        assert!(Pausa::Corta.ms() < Pausa::Normal.ms() && Pausa::Normal.ms() < Pausa::Larga.ms());
+        assert_eq!(Pausa::default(), Pausa::Normal);
+        assert_eq!(serde_json::from_str::<Pausa>("\"larga\"").unwrap(), Pausa::Larga);
+        let mut vad = Vad::new(Pausa::Corta.ajustes());
+        vad.cambiar_pausa(Pausa::Larga);
+        pasar(&mut vad, 0.003, 900);
+        pasar(&mut vad, 0.2, 600);
+        assert!(pasar(&mut vad, 0.003, 2000).is_empty());
+        assert!(vad.hablando());
     }
 
     #[test]
