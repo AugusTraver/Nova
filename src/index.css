@@ -32,46 +32,80 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
 }
 
-/* Fraunces con su eje "SOFT": terminaciones redondeadas, menos solemne */
-.font-display {
-  font-variation-settings: "SOFT" 100, "WONK" 0;
-  font-optical-sizing: auto;
-}
-
 /* Los campos de texto marcan el foco con su subrayado, no con un recuadro */
 :focus-visible:not(input, textarea) {
-  outline: 1.5px solid var(--color-tinta-2);
-  outline-offset: 4px;
-  border-radius: 4px;
+  outline: 2px solid var(--color-acento);
+  outline-offset: 3px;
+  border-radius: 6px;
 }
 
 /*
- * El cielo: degradé vertical (alto → medio → horizonte), una bruma clara
- * sobre el horizonte y grano fino para que no se vea como un degradé de CSS.
- * Es translúcido: detrás se ve el escritorio desenfocado (acrylic de Windows).
+ * El vidrio: grafito translúcido sobre el escritorio (que se ve desenfocado
+ * detrás, acrylic de Windows). Los días de Boca, azul.
  */
 .cielo {
-  --alto: color-mix(in srgb, var(--color-cielo-alto) var(--opacidad-cielo), transparent);
-  --medio: color-mix(in srgb, var(--color-cielo-medio) var(--opacidad-cielo), transparent);
-  --horizonte: color-mix(in srgb, var(--color-cielo-horizonte) var(--opacidad-cielo), transparent);
-  background:
-    radial-gradient(120% 55% at 50% 108%, color-mix(in srgb, var(--color-cielo-horizonte), var(--color-luz) 22%) 0%, transparent 70%),
-    linear-gradient(to bottom, var(--alto) 0%, var(--medio) 58%, var(--horizonte) 100%);
+  background: var(--color-vidrio);
+  transition: background-color 0.8s var(--ease-salida);
 }
 
-.cielo::after {
-  content: "";
+/* Texto que flota sobre el río o sobre una foto: un halo oscuro lo despega */
+.flota {
+  text-shadow:
+    0 0 16px var(--color-halo-texto),
+    0 0 4px var(--color-halo-texto);
+}
+
+/* Fotos del día de partido (ver src/nova/FondoBoca.tsx) */
+.foto-boca {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  filter: saturate(0.8);
+  opacity: 0;
+  transform: scale(1.04);
+  transition:
+    opacity 1.2s var(--ease-salida),
+    transform 14s linear;
+  pointer-events: none;
+}
+.foto-boca.lista {
+  opacity: 0.62;
+  transform: scale(1);
+}
+.foto-boca.costado {
+  background-position: center top;
+}
+.foto-boca.costado.lista {
+  opacity: 0.88;
+}
+.foto-boca.der {
+  left: auto;
+  mask-image: linear-gradient(to left, #000 45%, transparent);
+}
+.foto-boca.izq {
+  right: auto;
+  mask-image: linear-gradient(to right, #000 45%, transparent);
+}
+.velo-boca {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.07;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background: linear-gradient(
+    180deg,
+    rgba(var(--velo-boca), 0.55) 0%,
+    rgba(var(--velo-boca), 0.4) 34%,
+    rgb(8 30 110 / 0.18) 52%,
+    rgba(var(--velo-boca), 0.35) 72%,
+    rgb(4 14 52 / 0.6) 100%
+  );
 }
 
-/* Halo de la esfera: la luz que tiñe el cielo a su alrededor */
-.halo {
-  background: radial-gradient(closest-side, var(--color-halo) 0%, transparent 100%);
+@media (prefers-reduced-motion: reduce) {
+  .foto-boca {
+    transition: opacity 0.3s linear;
+    transform: none;
+  }
 }
 
 /* Vaivén lento de los widgets que orbitan la esfera (ver Orbita.tsx) */

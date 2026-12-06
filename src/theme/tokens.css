@@ -1,52 +1,58 @@
 /*
- * Tokens de tema de Nova — dirección "Atmósfera".
+ * Tokens de tema de Nova — dirección "Esfera y río" (v0.9.1).
  *
- * El panel es un cielo que cambia con la hora (ver src/theme/cielo.ts) y la
- * esfera es la fuente de luz de ese cielo. No hay tarjetas: el texto flota
- * directo sobre el cielo, así que cada momento define también su tinta
- * (texto oscuro con cielo claro, texto claro con cielo oscuro).
+ * El panel es un vidrio oscuro sobre el escritorio. En el centro, Nova es una
+ * esfera de partículas que se alimenta de un río que cruza la pantalla de
+ * izquierda a derecha (src/nova/). La hora del día ya no cambia el fondo:
+ * solo tiñe las partículas (bloques `:root[data-cielo="..."]`). Los días que
+ * juega Boca, todo pasa a azul y oro (`:root[data-boca]`).
  *
- * Los valores de abajo son los de la noche (por defecto); cada bloque
- * `:root[data-cielo="..."]` los reemplaza. Los componentes usan las
- * utilidades de Tailwind generadas (text-tinta, text-tinta-2, bg-tinta-4...).
+ * Los componentes usan las utilidades de Tailwind generadas (text-tinta,
+ * text-tinta-2, bg-tinta-4...). Las partículas leen las variables `--particula-*`
+ * (tres números "r, g, b", para armar colores con transparencia en el canvas).
  */
 @theme static {
-  /* El resalte de lo que cambia en un archivo (v0.7.1): la luz de la esfera,
-     muy suave, sobre el cielo de cada momento. */
-  --color-resalte: color-mix(in oklab, var(--color-luz-borde) 30%, transparent);
+  /* El resalte de lo que cambia en un archivo (v0.7.1) */
+  --color-resalte: color-mix(in oklab, var(--color-acento) 28%, transparent);
 
-  /* Tipografía: una serif cálida para lo importante, una sans para el resto */
-  --font-display: "Fraunces Variable", Georgia, serif;
-  --font-sans: "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif;
+  /* Tipografía: Geist para todo (los títulos usan más peso, no otra letra) */
+  --font-display: "Geist Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Geist Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 
-  /* Cielo: arriba, medio y horizonte */
-  --color-cielo-alto: #040815;
-  --color-cielo-medio: #0b1730;
-  --color-cielo-horizonte: #1d2d4f;
+  /* El vidrio del panel y el halo que despega el texto de lo que haya detrás */
+  --color-vidrio: rgb(14 16 22 / 0.76);
+  --color-halo-texto: rgb(10 12 18 / 0.85);
+  --color-isla: #000;
+  /* El campo para escribirle a Nova */
+  --color-campo: rgb(255 255 255 / 0.07);
 
-  /* La luz de la esfera y su halo */
+  /* Tinta en cuatro niveles (el cuarto es para líneas y pistas).
+     El tercero es solo para cosas grandes o no esenciales. */
+  --color-tinta: #f5f5f7;
+  --color-tinta-2: rgb(245 245 247 / 0.72);
+  --color-tinta-3: rgb(245 245 247 / 0.54);
+  --color-tinta-4: rgb(245 245 247 / 0.12);
+
+  /* Acción y "ahora" (foco, el "ahora" de la agenda) */
+  --color-acento: #0a84ff;
+  --color-acento-suave: color-mix(in oklab, var(--color-acento) 25%, transparent);
+  /* Lo que requiere atención: urgente, hoy, vencido */
+  --color-aviso: #ff9f0a;
+  --color-ok: #30d158;
+
+  /* La luz de la esfera (la usan el resalte y algunos destellos) */
   --color-luz: #e6ecff;
   --color-luz-borde: #8fa6e8;
   --color-halo: rgb(150 175 255 / 0.3);
 
-  /* Tinta en cuatro niveles (el cuarto es para líneas y pistas) */
-  --color-tinta: #f1f3fb;
-  --color-tinta-2: rgb(241 243 251 / 0.66);
-  --color-tinta-3: rgb(241 243 251 / 0.42);
-  --color-tinta-4: rgb(241 243 251 / 0.14);
-
-  /* Lo que requiere atención: urgente, hoy, vencido */
-  --color-aviso: #ffc98a;
-
-  /* El destello de la esfera en un gol de Boca: azul y oro. Solo los usa el
-     shader, así que valen para todos los cielos. */
-  --color-gol-azul: #2a5bd7;
-  --color-gol-oro: #ffcc33;
+  /* Boca: azul y oro (escudos, isla del gol, día de partido) */
+  --color-gol-azul: #1442a8;
+  --color-gol-oro: #ffcc1a;
+  --color-racing: #7fc4ff;
 
   /*
-   * Paleta de materias: tonos de pastel que se leen sobre el cielo oscuro.
-   * En los cielos claros (mañana y mediodía) se oscurecen. Los nombres
-   * coinciden con PALETA_MATERIAS (src/lib/tipos.ts) y PALETA (materias.rs).
+   * Paleta de materias: se leen sobre el vidrio oscuro. Los nombres coinciden
+   * con PALETA_MATERIAS (src/lib/tipos.ts) y PALETA (materias.rs).
    */
   --color-materia-celeste: #8ec5ff;
   --color-materia-coral: #ff9e8a;
@@ -63,96 +69,51 @@
   --spacing-margen: 4.5rem;
 }
 
-/* Cuánto tapa el cielo al escritorio (el resto se ve desenfocado detrás). */
 :root {
-  --opacidad-cielo: 74%;
   /* Para los controles nativos (calendario de los campos de fecha, etc.) */
   color-scheme: dark;
+  /* Partículas: color principal, segundo color y el brillo de la esfera (noche) */
+  --particula-1: 120, 160, 255;
+  --particula-2: 200, 218, 255;
+  --particula-brillo: 70, 110, 255;
+  /* Velo sobre las fotos del día de Boca */
+  --velo-boca: 6, 22, 80;
 }
 
-/* Cielos claros: tinta oscura, controles claros y materias más profundas */
-:root[data-cielo="manana"],
-:root[data-cielo="mediodia"] {
-  color-scheme: light;
-  --color-materia-celeste: #1f6fc4;
-  --color-materia-coral: #c2462c;
-  --color-materia-menta: #1d8a62;
-  --color-materia-lavanda: #6b48c8;
-  --color-materia-ambar: #a86a00;
-  --color-materia-rosa: #b8336f;
-}
-
-/* 0 a 6 h: índigo casi negro, luz de luna fría */
+/* La hora del día tiñe las partículas */
 :root[data-cielo="madrugada"] {
-  --color-cielo-alto: #070a22;
-  --color-cielo-medio: #141a40;
-  --color-cielo-horizonte: #2c2752;
-  --color-luz: #e9e6ff;
-  --color-luz-borde: #9b8fe0;
-  --color-halo: rgb(170 160 255 / 0.2);
-  --color-tinta: #eeedfb;
-  --color-tinta-2: rgb(238 237 251 / 0.66);
-  --color-tinta-3: rgb(238 237 251 / 0.42);
-  --color-tinta-4: rgb(238 237 251 / 0.14);
-  --color-aviso: #ffc98a;
+  --particula-1: 176, 164, 255;
+  --particula-2: 222, 216, 255;
+  --particula-brillo: 130, 110, 255;
 }
-
-/* 6 a 11 h: celeste lavado que se entibia en el horizonte; tinta azul oscura */
 :root[data-cielo="manana"] {
-  --color-cielo-alto: #9cc0e6;
-  --color-cielo-medio: #c7dbef;
-  --color-cielo-horizonte: #f1dcc8;
-  --color-luz: #fff8ea;
-  --color-luz-borde: #ffb877;
-  --color-halo: rgb(255 214 160 / 0.65);
-  --color-tinta: #12233f;
-  --color-tinta-2: rgb(18 35 63 / 0.7);
-  --color-tinta-3: rgb(18 35 63 / 0.5);
-  --color-tinta-4: rgb(18 35 63 / 0.14);
-  --color-aviso: #b4440e;
+  --particula-1: 190, 236, 255;
+  --particula-2: 240, 250, 255;
+  --particula-brillo: 120, 200, 255;
 }
-
-/* 11 a 16 h: cielo despejado */
 :root[data-cielo="mediodia"] {
-  --color-cielo-alto: #6aa3e2;
-  --color-cielo-medio: #a3c9ef;
-  --color-cielo-horizonte: #e3eef8;
-  --color-luz: #fffdf5;
-  --color-luz-borde: #ffd98f;
-  --color-halo: rgb(255 244 210 / 0.7);
-  --color-tinta: #0d2141;
-  --color-tinta-2: rgb(13 33 65 / 0.7);
-  --color-tinta-3: rgb(13 33 65 / 0.5);
-  --color-tinta-4: rgb(13 33 65 / 0.14);
-  --color-aviso: #a8320a;
+  --particula-1: 240, 246, 255;
+  --particula-2: 255, 255, 255;
+  --particula-brillo: 200, 220, 255;
 }
-
-/* 16 a 19 h: hora dorada, azul que baja a cobre */
 :root[data-cielo="tarde"] {
-  --color-cielo-alto: #2b3a6e;
-  --color-cielo-medio: #6c4b70;
-  --color-cielo-horizonte: #b45d47;
-  --color-luz: #fff1d8;
-  --color-luz-borde: #ffb36b;
-  --color-halo: rgb(255 190 120 / 0.3);
-  --color-tinta: #fff6ec;
-  --color-tinta-2: rgb(255 246 236 / 0.72);
-  --color-tinta-3: rgb(255 246 236 / 0.5);
-  --color-tinta-4: rgb(255 246 236 / 0.16);
-  --color-aviso: #ffd27a;
+  --particula-1: 255, 206, 160;
+  --particula-2: 255, 236, 214;
+  --particula-brillo: 255, 170, 110;
+}
+:root[data-cielo="anochecer"] {
+  --particula-1: 255, 168, 200;
+  --particula-2: 255, 222, 236;
+  --particula-brillo: 230, 120, 170;
 }
 
-/* 19 a 21 h: después de la puesta, violeta con un resto rosado abajo */
-:root[data-cielo="anochecer"] {
-  --color-cielo-alto: #10163a;
-  --color-cielo-medio: #33295a;
-  --color-cielo-horizonte: #7d4560;
-  --color-luz: #fde9f0;
-  --color-luz-borde: #e59ab8;
-  --color-halo: rgb(240 160 200 / 0.22);
-  --color-tinta: #f8f0f6;
-  --color-tinta-2: rgb(248 240 246 / 0.68);
-  --color-tinta-3: rgb(248 240 246 / 0.44);
-  --color-tinta-4: rgb(248 240 246 / 0.15);
-  --color-aviso: #ffc98a;
+/* Día de partido: todo azul y oro (va después de la hora, así le gana) */
+:root[data-boca] {
+  --color-vidrio: rgb(7 22 64 / 0.62);
+  --color-halo-texto: rgb(7 22 64 / 0.95);
+  --color-acento: #ffcc1a;
+  --color-aviso: #ff8f6b;
+  --particula-1: 255, 204, 26;
+  --particula-2: 190, 214, 255;
+  --particula-brillo: 40, 90, 220;
 }
