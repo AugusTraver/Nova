@@ -25,10 +25,16 @@ const FONDOS: Opcion<Fondo>[] = [
   { valor: "vidrio", texto: "Vidrio oscuro" },
   { valor: "negro", texto: "Negro" },
   { valor: "cielo", texto: "Cielo según la hora" },
+  { valor: "reticula", texto: "Retícula" },
+  { valor: "plano", texto: "Plano azul" },
 ];
 const CENTROS: Opcion<Centro>[] = [
   { valor: "esferaRio", texto: "Esfera de partículas" },
   { valor: "esferaLuz", texto: "Esfera de luz" },
+  { valor: "reactor", texto: "Reactor" },
+  { valor: "onda", texto: "Onda" },
+  { valor: "pulsar", texto: "Púlsar" },
+  { valor: "polvo", texto: "Polvo de luz" },
   { valor: "nada", texto: "Nada" },
 ];
 const ORDENES_OPCIONES: Opcion<IdOrden>[] = (Object.keys(ORDENES) as IdOrden[]).map((id) => ({
@@ -38,10 +44,12 @@ const ORDENES_OPCIONES: Opcion<IdOrden>[] = (Object.keys(ORDENES) as IdOrden[]).
 const WIDGETS: Opcion<EstiloWidgets>[] = [
   { valor: "sueltos", texto: "Sueltos" },
   { valor: "tarjetas", texto: "En tarjetas" },
+  { valor: "paneles", texto: "En paneles" },
 ];
 const LETRAS: Opcion<Letra>[] = [
   { valor: "geist", texto: "Geist" },
   { valor: "fraunces", texto: "Fraunces" },
+  { valor: "mono", texto: "Mono" },
 ];
 const ACENTOS: Opcion<Acento>[] = [
   { valor: "azul", texto: "Azul" },
@@ -49,6 +57,8 @@ const ACENTOS: Opcion<Acento>[] = [
   { valor: "verde", texto: "Verde" },
   { valor: "naranja", texto: "Naranja" },
   { valor: "oro", texto: "Oro" },
+  { valor: "cian", texto: "Cian" },
+  { valor: "blanco", texto: "Blanco" },
 ];
 const MODOS_BOCA: Opcion<ModoBoca>[] = [
   { valor: "nunca", texto: "Nunca" },
@@ -89,10 +99,10 @@ export function AjustesInterfaz({ interfaz, alCambiar }: Props) {
       </GrupoFilas>
 
       <GrupoFilas titulo="Piezas">
-        <Fila titulo="Fondo" ayuda="Lo que hay detrás de todo. El cielo cambia de color según la hora, como en Atmósfera.">
+        <Fila titulo="Fondo" ayuda="Lo que hay detrás de todo. El cielo cambia de color según la hora, como en Atmósfera; la retícula es la de Jarvis y el plano azul, el de Plano.">
           <Selector etiqueta="Fondo" opciones={FONDOS} {...pieza("fondo")} />
         </Fila>
-        <Fila titulo="Centro" ayuda="Nova en el medio del panel: la esfera de partículas que reacciona a tu voz, la esfera de luz de antes o nada.">
+        <Fila titulo="Centro" ayuda="Cómo se ve Nova: la esfera de partículas con su río, la esfera de luz de Atmósfera, el reactor de Jarvis, la onda de Datamática, el púlsar, el polvo de luz de Horizonte o nada. Todos se mueven con tu voz.">
           <Selector etiqueta="Centro" opciones={CENTROS} {...pieza("centro")} />
         </Fila>
         <Fila
@@ -101,10 +111,10 @@ export function AjustesInterfaz({ interfaz, alCambiar }: Props) {
         >
           <Selector etiqueta="Orden de los widgets" opciones={ORDENES_OPCIONES} {...pieza("orden")} />
         </Fila>
-        <Fila titulo="Widgets" ayuda="Sueltos sobre el fondo, o cada uno sobre una tarjeta de vidrio (se leen mejor sobre fondos con fotos).">
+        <Fila titulo="Widgets" ayuda="Sueltos sobre el fondo, cada uno sobre una tarjeta de vidrio (se leen mejor sobre fondos con fotos) o en paneles de borde fino, como un tablero.">
           <Selector etiqueta="Widgets" opciones={WIDGETS} {...pieza("widgets")} />
         </Fila>
-        <Fila titulo="Letra" ayuda="Geist es la de ahora. Fraunces es la de Atmósfera, con títulos más clásicos.">
+        <Fila titulo="Letra" ayuda="Geist es la de ahora. Fraunces es la de Atmósfera, con títulos más clásicos. Mono es de ancho fijo, como una terminal.">
           <Selector etiqueta="Letra" opciones={LETRAS} {...pieza("letra")} />
         </Fila>
         <Fila titulo="Color de acento" ayuda="El color de lo que se puede tocar, del foco y del «ahora».">

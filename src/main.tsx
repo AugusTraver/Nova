@@ -4,6 +4,7 @@ import "@fontsource-variable/geist/index.css";
 // Las de Atmósfera: el navegador baja los archivos solo si el estilo las usa.
 import "@fontsource-variable/fraunces/index.css";
 import "@fontsource-variable/instrument-sans/index.css";
+import "@fontsource-variable/geist-mono/index.css";
 import { App } from "./app/App";
 import { iniciarMedicion } from "./app/medicion";
 import "./index.css";

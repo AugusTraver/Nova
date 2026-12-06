@@ -244,6 +244,47 @@
   --color-acento: #ffcc1a;
   --color-sobre-acento: #1a1400;
 }
+.tema[data-acento="cian"] {
+  --color-acento: #3ee0ff;
+  --color-sobre-acento: #001a20;
+  --particula-1: 90, 225, 255;
+  --particula-2: 200, 245, 255;
+}
+.tema[data-acento="blanco"] {
+  --color-acento: #f5f5f7;
+  --color-sobre-acento: #111114;
+  --particula-1: 235, 238, 245;
+  --particula-2: 255, 255, 255;
+}
+
+/* Letra mono (Jarvis, Datamática) */
+.tema[data-letra="mono"] {
+  --font-display: "Geist Mono Variable", ui-monospace, "Cascadia Mono", monospace;
+  --font-sans: "Geist Mono Variable", ui-monospace, "Cascadia Mono", monospace;
+}
+
+/* Fondo retícula (Jarvis): casi negro verdoso con una cuadrícula fina */
+.tema[data-fondo="reticula"] {
+  --color-vidrio: rgb(3 9 12 / 0.93);
+  --color-halo-texto: rgb(3 9 12 / 0.9);
+  --color-reticula: rgb(80 200 230 / 0.06);
+  --color-reticula-brillo: rgb(30 120 140 / 0.22);
+}
+/* Fondo plano (Plano): azul de plano técnico */
+.tema[data-fondo="plano"] {
+  --color-vidrio: rgb(9 24 48 / 0.94);
+  --color-halo-texto: rgb(9 24 48 / 0.9);
+  --color-reticula: rgb(150 185 235 / 0.07);
+  --color-reticula-brillo: rgb(120 160 230 / 0.16);
+}
+
+/* Widgets en paneles: borde fino y esquinas marcadas */
+.tema {
+  --color-panel: rgb(255 255 255 / 0.025);
+  --color-borde-panel: color-mix(in oklab, var(--color-acento) 22%, transparent);
+  --color-esquina-panel: color-mix(in oklab, var(--color-acento) 75%, transparent);
+}
+
 
 /* Fondo negro: casi opaco */
 .tema[data-fondo="negro"] {

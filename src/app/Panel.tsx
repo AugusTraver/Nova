@@ -1,11 +1,12 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { type CSSProperties, lazy, type ReactNode, Suspense, useEffect } from "react";
 import { esDiaDeBoca } from "../lib/boca";
-import { bocaActivo, type Interfaz } from "../lib/interfaz";
+import { bocaActivo, type Centro, type Interfaz } from "../lib/interfaz";
 import { type IdOrden, ORDENES, ZONAS, type Zona } from "../lib/ordenes";
 import type { IdWidget } from "../lib/tipos";
 import { useAhora } from "../lib/useAhora";
 import { esferaSegun } from "../lib/voz";
+import { Onda, Polvo, Pulsar, Reactor } from "../nova/CentrosNova";
 import { CENTRO_Y as CENTRO_ESFERA, Nova } from "../nova/Nova";
 import { FondoBoca } from "../nova/FondoBoca";
 import { useAsistente } from "../store/asistente";
@@ -55,7 +56,43 @@ interface Geometria {
   zonas: Partial<Record<Zona, CSSProperties>>;
   /** La barra va pegada a la respuesta (debajo de la esfera) en vez de al pie. */
   barraBajoLaEsfera: boolean;
+  /** Dónde va el centro de Nova (si no, al medio). */
+  centro?: { left: string; top: string };
+  /** Las zonas que van en fila: cada widget, una columna. */
+  filas?: Zona[];
+  /** Dónde van lo que dice Nova y la barra, si no es debajo del centro y al pie. */
+  respuesta?: CSSProperties;
+  barra?: CSSProperties;
+  /** Dónde va el botón de Ajustes (si no, abajo a la izquierda). */
+  ajustes?: CSSProperties;
+  /** Una columna de vidrio detrás de Nova (Lateral). */
+  columna?: CSSProperties;
+  /** El saludo de arriba al medio va alineado a la izquierda. */
+  resumenAlCostado?: boolean;
 }
+
+/** Centrado sin `transform` (framer-motion usa el transform para animar). */
+const centrado = (ancho: string): CSSProperties => ({ left: 0, right: 0, marginInline: "auto", width: ancho });
+
+/** La caja de cada centro, según el radio del orden. */
+function cajaDelCentro(centro: Centro, radio: string): { width: string; height: string } {
+  switch (centro) {
+    case "onda":
+      return { width: `calc(${radio} * 3.4)`, height: `calc(${radio} * 2.2)` };
+    case "pulsar":
+      return { width: `calc(${radio} * 2.2)`, height: `calc(${radio} * 3.2)` };
+    case "polvo":
+      return { width: `min(calc(${radio} * 8), 84cqw)`, height: `calc(${radio} * 1.5)` };
+    default:
+      return { width: `calc(${radio} * 2)`, height: `calc(${radio} * 2)` };
+  }
+}
+
+/** Lateral: el ancho de la columna de Nova y dónde empieza lo demás. */
+const COLUMNA = "min(380px, 26cqw)";
+const BORDE_COLUMNA = "1.6cqw";
+const DESPUES_DE_LA_COLUMNA = `calc(${BORDE_COLUMNA} + ${COLUMNA} + 4cqw)`;
+const ARRIBA_A_LA_DERECHA: CSSProperties = { top: "4cqh", right: MARGEN };
 
 const COSTADOS: Geometria["zonas"] = {
   izquierdaArriba: { top: ARRIBA, left: MARGEN, width: ANCHO_IZQUIERDA },
@@ -83,6 +120,62 @@ const GEOMETRIAS: Record<IdOrden, Geometria> = {
     },
     barraBajoLaEsfera: true,
   },
+  tablero: {
+    radio: RADIO,
+    zonas: {
+      arribaCentro: { top: "6cqh", ...alCentro("min(500px, 33cqw)") },
+      izquierdaArriba: { top: ARRIBA, left: MARGEN, width: ANCHO_IZQUIERDA },
+      izquierdaAbajo: { top: "54cqh", left: MARGEN, width: ANCHO_IZQUIERDA },
+      derechaArriba: { top: ARRIBA, right: MARGEN, width: ANCHO_DERECHA },
+      derechaAbajo: { top: "50cqh", right: MARGEN, width: ANCHO_DERECHA },
+      pie: { bottom: "3cqh", ...alCentro("min(900px, 50cqw)") },
+    },
+    filas: ["pie"],
+    barraBajoLaEsfera: true,
+  },
+  horizonte: {
+    radio: RADIO,
+    zonas: {
+      izquierdaArriba: { top: ARRIBA, left: MARGEN, width: "min(260px, 16cqw)" },
+      arribaCentro: { top: ARRIBA, left: `calc(${MARGEN} + min(260px, 16cqw) + 3cqw)`, right: MARGEN },
+      abajoCentro: { top: "50cqh", left: MARGEN, right: MARGEN },
+    },
+    filas: ["arribaCentro", "abajoCentro"],
+    resumenAlCostado: true,
+    centro: { left: "50%", top: "71%" },
+    respuesta: { top: "75cqh", ...centrado("min(620px, 44cqw)") },
+    barraBajoLaEsfera: false,
+  },
+  lateral: {
+    radio: RADIO,
+    columna: { top: "2.5cqh", bottom: "2.5cqh", left: BORDE_COLUMNA, width: COLUMNA },
+    zonas: {
+      arribaCentro: { top: "10cqh", left: DESPUES_DE_LA_COLUMNA, right: MARGEN },
+      derechaArriba: { top: "36cqh", left: DESPUES_DE_LA_COLUMNA, right: MARGEN },
+      derechaAbajo: { top: "76cqh", left: DESPUES_DE_LA_COLUMNA, right: MARGEN },
+    },
+    filas: ["derechaArriba", "derechaAbajo"],
+    resumenAlCostado: true,
+    centro: { left: `calc(${BORDE_COLUMNA} + ${COLUMNA} / 2)`, top: "30%" },
+    respuesta: { top: "52cqh", left: `calc(${BORDE_COLUMNA} + 1.6cqw)`, width: `calc(${COLUMNA} - 3.2cqw)` },
+    barra: { bottom: "5cqh", left: `calc(${BORDE_COLUMNA} + 1.2cqw)`, width: `calc(${COLUMNA} - 2.4cqw)` },
+    ajustes: ARRIBA_A_LA_DERECHA,
+    barraBajoLaEsfera: false,
+  },
+  foco: {
+    radio: RADIO,
+    zonas: {
+      izquierdaArriba: { top: "4cqh", left: MARGEN, width: "min(340px, 22cqw)" },
+      abajoCentro: { top: "48cqh", left: MARGEN, right: MARGEN },
+      pie: { bottom: "3cqh", left: MARGEN, right: MARGEN },
+    },
+    filas: ["abajoCentro"],
+    centro: { left: "50%", top: "17%" },
+    barra: { top: "27cqh", ...centrado("min(600px, 38cqw)") },
+    respuesta: { top: "36cqh", ...centrado("min(720px, 50cqw)") },
+    ajustes: ARRIBA_A_LA_DERECHA,
+    barraBajoLaEsfera: false,
+  },
 };
 
 /** De qué lado entra cada zona y cuánto se mueve con el mouse. */
@@ -93,6 +186,7 @@ const LADO: Record<Zona, "izquierda" | "derecha" | "arriba" | "abajo"> = {
   derechaArriba: "derecha",
   derechaAbajo: "derecha",
   abajoCentro: "abajo",
+  pie: "abajo",
 };
 
 /** Cada widget con su movimiento propio (para que no floten todos igual). */
@@ -210,10 +304,19 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta, previa }: PanelProp
 
   const geometria = GEOMETRIAS[interfaz.orden];
   const orden = ORDENES[interfaz.orden];
+  const centro = geometria.centro ?? { left: "50%", top: CENTRO_Y };
+  const caja = cajaDelCentro(interfaz.centro, geometria.radio);
+  /** Lo que necesitan los centros nuevos (Reactor, Onda, Púlsar, Polvo). */
+  const propsCentro = {
+    activa: abierto && !enAjustes,
+    estado: enPrevia ? ("reposo" as const) : estadoEsfera,
+    quieta: !interfaz.movimiento,
+    colores: `${interfaz.acento}-${boca}-${interfaz.fondo}-${momento}`,
+  };
   const widget = (id: IdWidget, zona: Zona) => {
     switch (id) {
       case "resumen":
-        return <ResumenDelDia ahora={ahora} centrado={zona === "arribaCentro"} />;
+        return <ResumenDelDia ahora={ahora} centrado={zona === "arribaCentro" && !geometria.resumenAlCostado} />;
       case "calendario":
         return <Calendario ahora={ahora} />;
       case "responsabilidades":
@@ -251,6 +354,8 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta, previa }: PanelProp
     >
       {/* Los días de Boca, tus fotos detrás de todo */}
       <FondoBoca abierto={abierto} boca={boca && interfaz.fotosBoca} fija={enPrevia} />
+      {/* Lateral: la columna de vidrio de Nova */}
+      {geometria.columna && <div aria-hidden className="columna-nova pointer-events-none absolute" style={geometria.columna} />}
       {/* Nova, a pantalla completa y detrás de los widgets */}
       {interfaz.centro === "esferaRio" && (
         <Nova
@@ -269,8 +374,8 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta, previa }: PanelProp
       {interfaz.centro === "esferaLuz" && (
         <div
           aria-hidden
-          className="pointer-events-none absolute left-1/2 -translate-x-1/2 -translate-y-1/2"
-          style={{ top: CENTRO_Y, width: `calc(${geometria.radio} * 2)`, height: `calc(${geometria.radio} * 2)` }}
+          className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 ${enAjustes ? "invisible" : ""}`}
+          style={{ ...centro, ...caja }}
         >
           <motion.div className="halo absolute -inset-[70%]" variants={quieto ? varianteSoloOpacidad : varianteHalo} />
           <motion.div className="absolute inset-0" variants={quieto ? varianteSoloOpacidad : varianteEsfera}>
@@ -287,13 +392,33 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta, previa }: PanelProp
           </motion.div>
         </div>
       )}
+      {/* Los centros nuevos (v0.9.1), cada uno en su caja */}
+      {(["reactor", "onda", "pulsar", "polvo"] as Centro[]).includes(interfaz.centro) && (
+        <motion.div
+          aria-hidden
+          className={`centro-nova pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 ${enAjustes ? "invisible" : ""}`}
+          style={{ ...centro, ...caja }}
+          variants={quieto ? varianteSoloOpacidad : varianteEsfera}
+        >
+          {interfaz.centro === "reactor" && <Reactor {...propsCentro} />}
+          {interfaz.centro === "onda" && <Onda {...propsCentro} />}
+          {interfaz.centro === "pulsar" && <Pulsar {...propsCentro} />}
+          {interfaz.centro === "polvo" && <Polvo {...propsCentro} />}
+        </motion.div>
+      )}
       {/* El lugar de la esfera: ningún widget se puede soltar encima */}
-      <div
-        {...obstaculo}
-        aria-hidden
-        className="pointer-events-none absolute left-1/2 -translate-x-1/2 -translate-y-1/2"
-        style={{ top: CENTRO_Y, width: `calc(${geometria.radio} * 2.4)`, height: `calc(${geometria.radio} * 2.4)` }}
-      />
+      {interfaz.centro !== "nada" && (
+        <div
+          {...obstaculo}
+          aria-hidden
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+          style={{
+            ...centro,
+            width: `calc(${caja.width} * 1.15)`,
+            height: `calc(${caja.height} * 1.15)`,
+          }}
+        />
+      )}
 
       {/* Arriba, al medio: la isla */}
       {interfaz.isla && <Isla abierto={abierto} />}
@@ -304,7 +429,11 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta, previa }: PanelProp
         const lugar = geometria.zonas[zona];
         if (!ids?.length || !lugar) return null;
         return (
-          <div key={zona} className="flota absolute flex flex-col gap-6" style={lugar}>
+          <div
+            key={zona}
+            className={`flota absolute flex ${geometria.filas?.includes(zona) ? "flex-row items-start gap-[2.5cqw]" : "flex-col gap-6"}`}
+            style={lugar}
+          >
             {ids.map((id) => {
               const propio = CON_EDICION[id];
               return (
@@ -313,7 +442,7 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta, previa }: PanelProp
                   {...orbita}
                   {...MOVIMIENTO[id]}
                   arrastre={arrastre(id)}
-                  className={propio && edicion === propio ? "z-10" : ""}
+                  className={`${geometria.filas?.includes(zona) ? "min-w-0 flex-1" : ""} ${propio && edicion === propio ? "z-10" : ""}`}
                   lado={LADO[zona]}
                   // En la columna, cada widget se apila (deja de ser absoluto).
                   posicion={{ position: "relative" }}
@@ -354,7 +483,7 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta, previa }: PanelProp
           }}
           tabIndex={enPrevia ? -1 : undefined}
           className="absolute rounded-md text-[14px] text-tinta-3 transition-colors duration-150 hover:text-tinta-2"
-          style={{ left: MARGEN, bottom: "5cqh" }}
+          style={geometria.ajustes ?? { left: MARGEN, bottom: "5cqh" }}
         >
           Ajustes
         </motion.button>
@@ -363,8 +492,13 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta, previa }: PanelProp
       {/* Debajo de la esfera: lo que dice Nova; la barra para escribirle, al pie o pegada */}
       <div
         {...obstaculo}
-        className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 flex-col items-center"
-        style={{ top: `calc(${CENTRO_Y} + ${geometria.radio} + 28px)`, width: "min(560px, 34cqw)" }}
+        className="pointer-events-none absolute flex flex-col items-center"
+        style={
+          geometria.respuesta ?? {
+            top: `calc(${centro.top} + ${interfaz.centro === "nada" ? "0px" : `${caja.height} / 2`} + 28px)`,
+            ...centrado("min(560px, 34cqw)"),
+          }
+        }
       >
         {!enPrevia && <Respuesta />}
         {geometria.barraBajoLaEsfera && (
@@ -376,8 +510,8 @@ export function Panel({ abierto, onCerrar, onSalidaCompleta, previa }: PanelProp
       {!geometria.barraBajoLaEsfera && (
         <motion.div
           {...obstaculo}
-          className="absolute left-1/2 flex -translate-x-1/2 justify-center"
-          style={{ bottom: "5cqh", width: "min(540px, 34cqw)" }}
+          className="absolute flex justify-center"
+          style={geometria.barra ?? { bottom: "5cqh", ...centrado("min(540px, 34cqw)") }}
           variants={reducido ? varianteSoloOpacidad : varianteZona(0.1)}
         >
           <BarraEntrada abierto={abierto && !enPrevia} />
