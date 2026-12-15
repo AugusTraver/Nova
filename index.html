@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nova · Privacidad</title>
+<title>Funes · Privacidad</title>
 <style>
   :root { --fondo: #f6f3ee; --texto: #23201c; --tenue: #6b645b; --acento: #3d6f8f; }
   @media (prefers-color-scheme: dark) { :root { --fondo: #15171c; --texto: #e9e6e1; --tenue: #a29b91; --acento: #8cbcd9; } }
@@ -18,18 +18,22 @@
 </head>
 <body>
 <main>
-  <h1>Nova</h1>
-  <p class="bajada">Un panel personal de escritorio con un asistente de voz. Es un proyecto de una sola persona, para uso propio.</p>
-  <p>El código está en <a href="https://github.com/AugusTraver/Nova">github.com/AugusTraver/Nova</a>.</p>
+  <h1>Funes</h1>
+  <p class="bajada">Un panel personal de escritorio con un asistente de voz, y una versión chica para el celular ("Funes de bolsillo"). Es un proyecto de una sola persona, para uso propio.</p>
+  <p>El código está en <a href="https://github.com/AugusTraver/Nova">github.com/AugusTraver/Nova</a> (Nova es el nombre en clave del proyecto).</p>
 
   <h2 id="privacidad">Política de privacidad</h2>
-  <p>Nova corre en la computadora de quien la usa. No tiene servidores propios ni cuentas de usuario.</p>
-  <p><strong>Google Calendar.</strong> Si la conectás, Nova lee, crea, cambia y borra eventos de tus calendarios de Google para mantenerlos iguales a la agenda de la app. Esos eventos se guardan solo en una base de datos local, en tu computadora. No se mandan a ningún otro servicio, no se venden, no se usan para publicidad ni para entrenar modelos de inteligencia artificial.</p>
-  <p><strong>El permiso de Google</strong> se guarda en el llavero del sistema operativo (en Windows, el Administrador de credenciales), nunca en archivos de texto.</p>
-  <p><strong>Desconectar.</strong> Desde los ajustes de Nova se desconecta Google Calendar y se borra el permiso. También se puede quitar en <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Desconectar no borra eventos de ningún lado.</p>
+  <p><strong>Dónde corre.</strong> Funes corre en la computadora de quien lo usa. Funes de bolsillo es un servidor chico (un Worker de Cloudflare) que pone la misma persona en su propia cuenta de Cloudflare, para usar Funes desde el celular aunque la computadora esté apagada. No hay cuentas de usuario ni servidores de terceros con tus datos más allá de los que se nombran acá.</p>
+  <p><strong>Google Calendar.</strong> Si lo conectás, Funes lee, crea, cambia y borra eventos de tus calendarios de Google para mantenerlos iguales a la agenda de la app. En la computadora, los eventos se guardan solo en una base de datos local. Desde el celular, Funes de bolsillo lee tu agenda y crea, mueve o borra eventos solo cuando lo confirmás con un botón; no guarda los eventos: los pide a Google cada vez.</p>
+  <p><strong>Google Tasks.</strong> Funes de bolsillo anota en una lista llamada "Funes" de tu Google Tasks lo que le pedís desde el celular ("anotá que tengo que…"). La computadora, cuando se prende, lee esa lista, pasa cada pendiente a la app y lo borra de la lista. Funes no toca tus otras listas.</p>
+  <p><strong>Gmail.</strong> Si lo conectás, Funes lee tus mails para contestarte lo que le preguntás y puede dejarte borradores. Nunca manda un mail. Funes de bolsillo no usa Gmail.</p>
+  <p><strong>La inteligencia artificial.</strong> Para entender lo que le pedís, Funes le manda a un servicio de inteligencia artificial (Groq y, si se queda sin cupo, Gemini de Google) tu pedido y lo necesario para contestarlo: por ejemplo, los eventos de los próximos días. Desde el celular, lo que decís en voz alta se manda a Groq para pasarlo a texto. Esos servicios no reciben tu cuenta de Google ni tus permisos.</p>
+  <p><strong>Qué se guarda y dónde.</strong> En la computadora, el permiso de Google se guarda en el llavero del sistema operativo (en Windows, el Administrador de credenciales), nunca en archivos de texto. En Funes de bolsillo, el permiso de Google se guarda cifrado en el almacenamiento de Cloudflare de tu cuenta, junto con lo que hace falta para reconocer tu celular y la charla de las últimas dos horas (que después se borra sola). No se guardan registros de lo que le decís.</p>
+  <p><strong>Lo que no se hace.</strong> Tus datos de Google no se mandan a ningún otro servicio que los nombrados, no se venden, no se usan para publicidad ni para entrenar modelos de inteligencia artificial.</p>
+  <p><strong>Desconectar.</strong> Desde los ajustes de Funes se desconecta Google y se borra el permiso; en Ajustes &gt; Celular se desconectan los celulares y se puede borrar el permiso de Google de Funes de bolsillo. También se puede quitar en <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Desconectar no borra eventos ni pendientes de ningún lado.</p>
   <p>El uso de la información recibida de las APIs de Google respeta la <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de Datos del Usuario de los Servicios de API de Google</a>, incluidos los requisitos de uso limitado.</p>
   <p><strong>Contacto:</strong> por un issue en <a href="https://github.com/AugusTraver/Nova/issues">el repositorio</a>.</p>
-  <p><small>Última actualización: 26 de noviembre de 2026.</small></p>
+  <p><small>Última actualización: 14 de diciembre de 2026.</small></p>
 </main>
 </body>
 </html>
